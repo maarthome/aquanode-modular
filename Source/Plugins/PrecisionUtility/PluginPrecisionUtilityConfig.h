@@ -15,4 +15,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins (patch-version files live there too):
 //     #include AQP_PRECISIONUTILITY_SRC(PluginProcessor.h)
- #define AQP_PRECISIONUTILITY_SRC(file) AQP_STRINGIFY(../../PluginSources/precisionutility/file)
+ #define AQP_PRECISIONUTILITY_SRC(file) AQP_STRINGIFY(../../Plugins/PrecisionUtility/Code/file)

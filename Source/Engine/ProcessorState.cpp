@@ -71,9 +71,38 @@ struct ModuleMigration
     std::vector<std::pair<juce::String, juce::String>> renamed = {};   // a knob's old id -> its id now (its cables follow)
 };
 
+// (7.1.5, DrumPadModules.cpp) the Tabla Kit's bols and where a 7.1.4 single stroke lies by Character
+namespace aquanode::drumpads
+{
+    juce::StringArray tablaSoundNames();
+    bool tablaStrokeToCharacter (const juce::String& strokeName, int& soundIndex, float& characterPercent);
+}
+
 static ModuleMigration migrateModuleType (const juce::String& typeId, const juce::XmlElement& moduleXml)
 {
     if (typeId == "osc.feltpiano") return { "osc.piano", { { "model", 0.0f } } };
+
+    // 7.1.5: the Tabla Kit's single strokes ("Ghe Open 10") left its Sound menu: such a pad plays the
+    // same stroke as its bol, Pick Stepped, Character on that stroke
+    if (typeId == "osc.tablakit")
+    {
+        ModuleMigration mm { typeId, {} };
+        const auto names = aquanode::drumpads::tablaSoundNames();
+        for (auto* pe : moduleXml.getChildWithTagNameIterator ("Param"))
+        {
+            const auto id = pe->getStringAttribute ("id");
+            if (! id.startsWithChar ('p') || ! id.endsWith ("snd")) continue;
+            const auto text = pe->getStringAttribute ("value");
+            if (names.contains (text) || text.containsOnly ("0123456789.-")) continue;
+            int snd = 0; float chr = 50.0f;
+            if (! aquanode::drumpads::tablaStrokeToCharacter (text, snd, chr)) continue;
+            const auto pad = id.dropLastCharacters (3);
+            mm.set.push_back ({ id, (float) snd });
+            mm.set.push_back ({ pad + "pick", 1.0f });
+            mm.set.push_back ({ pad + "chr", chr });
+        }
+        return mm;
+    }
 
     // 5.19: Dual VCO and Dual VCO Analog are one card. The old Dual VCO plays
     // on its Oscillators engine (its knobs renamed), and an older Dual VCO
@@ -115,7 +144,7 @@ static ModuleMigration migrateModuleType (const juce::String& typeId, const juce
         if (! hasMorph) return { typeId, { { "morph", morph } } };
     }
 
-    // 5.19.3: the Spectrogram's Max Shift (bins) is Accuracy (%, higher is stricter)
+    // 5.19.3: the Spectrogram's old Shift limit (bins) is Accuracy (%, higher is stricter)
     if (typeId == "util.spectrogram")
     {
         bool hasAccuracy = false, hasShift = false;

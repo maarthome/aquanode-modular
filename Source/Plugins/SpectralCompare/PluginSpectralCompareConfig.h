@@ -15,4 +15,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins:
 //     #include AQP_SPECTRALCOMPARE_SRC(PluginProcessor.h)
- #define AQP_SPECTRALCOMPARE_SRC(file) AQP_STRINGIFY(../../PluginSources/spectralcompare/file)
+ #define AQP_SPECTRALCOMPARE_SRC(file) AQP_STRINGIFY(../../Plugins/SpectralCompare/Code/file)

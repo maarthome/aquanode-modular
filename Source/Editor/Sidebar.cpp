@@ -2,8 +2,8 @@
 // the tooltips, and the modules' search.
 #include "PluginEditor.h"
 #include "../Engine/Mutation.h"
-#include "../Presets/EffectAdders.h"
-#include "../Presets/PresetGenerators.h"
+#include "../Engine/Presets/EffectAdders.h"
+#include "../Engine/Presets/PresetGenerators.h"
 #include "../Plugins/Host/PluginCatalog.h"
 #include "../Plugins/Host/HostedPlugin.h"
 #include "../Platform/AndroidDocuments.h"
@@ -62,13 +62,13 @@ namespace
         static const std::vector<ModuleGroup> oscillators {
             { "Oscillators",     { "osc.basic", "osc.additive", "osc.complex", "osc.drift", "osc.dualvco", "osc.dualvcoanalog", "osc.syncosc", "osc.pd",
                                    "osc.pwmosc", "osc.warp", "osc.unison", "osc.formant", "osc.acid303", "osc.randompreset", "osc.presetcloud" , "osc.supersaw", "osc.growl", "osc.formantfm", "osc.dxop", "osc.rawdata" } },
-            { "Wavetables",      { "osc.wavetable", "osc.chordwavetable", "osc.transwave" } },
+            { "Wavetables",      { "osc.wavetable", "osc.chordwavetable", "osc.transwave", "osc.wavetablemorph" } },
             { "Physical Models", { "osc.bowed", "osc.pluck", "osc.wind", "osc.strings", "osc.cello", "osc.clarinet",
                                    "osc.guitaracoustic", "osc.guitarelectric", "osc.drawbarorgan", "osc.sitar" } },
             { "Piano",           { "osc.piano", "osc.resynthpiano", "osc.grand", "osc.epiano" } },
             { "Ambient",         { "osc.softpad", "osc.summerwinds", "osc.droplets" } },   // (6.9.15: Droplets here)
-            { "Drums",           { "osc.aquadrumkit", "osc.clap", "osc.snare", "osc.kick", "osc.hats", "osc.modaldrum", "osc.tr808", "osc.tr909", "osc.drumpads", "osc.drummorph" } },
-            { "Samples",         { "osc.sampler", "osc.multisample", "osc.granulate", "osc.spectralresynth" } },
+            { "Drums",           { "osc.aquadrumkit", "osc.clap", "osc.snare", "osc.kick", "osc.hats", "osc.modaldrum", "osc.tr808", "osc.tr909", "osc.breakkit", "osc.tablakit", "osc.drumpads", "osc.drummorph" } },
+            { "Samples",         { "osc.sampler", "osc.samplefoundry", "osc.multisample", "osc.granulate", "osc.spectralresynth" } },
             { "Noise",           { "osc.noise" } } };
         static const std::vector<ModuleGroup> filters {
             { "Filters",         { "filter.lowpass", "filter.highpass", "filter.bandpass", "filter.notch", "filter.svf", "filter.warmladder", "filter.ladder",
@@ -82,12 +82,12 @@ namespace
             { "Grains",          { "fx.granulation" } },
             { "Modulation",      { "fx.chorus", "fx.liquidchor", "fx.ensemble", "fx.flanger", "fx.phaser", "fx.wah", "fx.stereophaser",
                                    "fx.tapewobble", "fx.anyfm", "fx.rotary", "fx.circulator" } },
-            { "Pitch",           { "fx.pitchshift", "fx.spectrallock" } },
+            { "Pitch",           { "fx.pitchshift", "fx.livepitch", "fx.spectrallock" } },
             { "Distortion",      { "fx.drive", "fx.clippreserve", "fx.bitcrush", "fx.srreduce", "fx.nyquistfolder", "fx.waveshaper", "fx.splinefold" } },
             { "Exciters",        { "fx.noiseexciter" } },
-            { "Dynamics",        { "fx.compress", "fx.opto", "fx.fet", "fx.sidechaincomp", "fx.threebandcomp", "fx.limiter", "fx.clipfold" } },
+            { "Dynamics",        { "fx.compress", "fx.opto", "fx.fet", "fx.sidechaincomp", "fx.threebandcomp", "fx.limiter", "fx.clipfold", "fx.trancegate" } },
             { "Resonators",      { "fx.resonate", "fx.resonate5", "fx.vocode", "fx.modalbody" } },
-            { "Glitch",          { "fx.beatrepeat", "fx.stutter", "fx.reverser", "fx.tapestop" } },
+            { "Glitch",          { "fx.beatrepeat", "fx.beatstretcher", "fx.stutter", "fx.reverser", "fx.tapestop" } },
             { "Stereo & Bands",  { "fx.stereowidth", "effect.bandsplitter", "fx.precision", "fx.quadrature" } } };
         static const std::vector<ModuleGroup> utilities {
             { "Envelopes",       { "util.adsr", "util.analogeg", "util.curveenv", "util.dxenv", "util.dxpitcheg",
@@ -99,7 +99,7 @@ namespace
                                    "util.midirain", "util.midibloom", "util.midistamp" } },   // (6.9.21: the Fruit Arranger only under Utility Plugins)
             { "Sequencers & Clocks", { "util.clock", "util.tempo", "util.euclid", "util.stepseq", "util.gate" } },
             { "Control",         { "util.curvecv", "util.autolanes", "util.dcoffset", "util.samplehold", "util.slew", "util.quantize",
-                                   "util.dawmod", "util.keytrack", "util.logic", "util.vector", "util.xy" } },
+                                   "util.dawmod", "util.keytrack", "util.logic", "util.vector", "util.xy", "util.statemorph" } },
             { "Audio Tools",     { "util.volume", "util.mixer", "util.panning", "util.abswitch", "util.latency",
                                    "util.ringmod", "util.splitter", "util.thru", "util.polysum", "util.record", "util.dcblock",
                                    "util.phaseinvert" } },
@@ -732,6 +732,7 @@ void SidebarComponent::buildRows()
         std::vector<Item> groups[3];
         for (const auto& entry : aquanode::plugins::catalog())
         {
+            if (! entry.listedInSidebar) continue;                            // (7.1.7: Enhanced Vita, through Vita)
             if (pluginsAsModules().contains (entry.guiTypeId)) continue;      // (6.9.16: listed among the modules)
             if (auto* reg = ModuleFactory::instance().find (entry.guiTypeId))   // (else its sources are not part of this build)
                 groups[pluginKind (entry.id, reg->descriptor.section)].push_back ({ entry.name, &entry, reg });
@@ -781,7 +782,8 @@ void SidebarComponent::buildRows()
     {
         std::vector<const aquanode::plugins::CatalogEntry*> byName;
         for (const auto& entry : aquanode::plugins::catalog())
-            byName.push_back (&entry);
+            if (entry.listedInSidebar)
+                byName.push_back (&entry);
         // (6.9.14) in the Plugins' order: the sound generation plugins' first, then the
         // effect plugins', then the utility plugins', each A-Z
         auto kindOf = [] (const aquanode::plugins::CatalogEntry* e)
@@ -952,7 +954,7 @@ void SidebarComponent::buildSearchRows (int y)
     for (const auto& entry : aquanode::plugins::catalog())
     {
         auto* reg = ModuleFactory::instance().find (entry.guiTypeId);
-        if (reg == nullptr)
+        if (reg == nullptr || ! entry.listedInSidebar)
             continue;
         const int sc = score (entry.name, "plugin", reg->descriptor.description);
         if (sc < 0)

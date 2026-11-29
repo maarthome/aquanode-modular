@@ -1,5 +1,5 @@
 // Vita, compiled into Aquanode Modular: the synth's sources (Aquanode Modular's own copy, in
-// Source/PluginSources/vita/Source) inside namespace aqp_vita (see PluginPrelude.h), and its GUI module.
+// Source/Plugins/Vita/Code/Source) inside namespace aqp_vita (see PluginPrelude.h), and its GUI module.
 // Vita is the GPL Vital synthesizer by Matt Tytel without Vital's name, logo and sign-in.
 #include "PluginVitaConfig.h"
 // (6.9.12) Phizmo's wavetable generator, for Vita's Generate menu (PhizmoWaveFactory.cpp)
@@ -15,18 +15,18 @@ namespace aqp_phizmo
 #include <functional>
 #include <cctype>
 #include <cstring>
-#include "../../PluginSources/vita/VitaBinaryData.h"   // namespace aqp_vita::BinaryData
+#include "Code/VitaBinaryData.h"   // namespace aqp_vita::BinaryData
 
 namespace aqp_vita
 {
-    #include "../../PluginSources/vita/Source/common.cpp"
-    #include "../../PluginSources/vita/Source/synthesis.cpp"
-    #include "../../PluginSources/vita/Source/interface_look_and_feel.cpp"
-    #include "../../PluginSources/vita/Source/interface_editor_components.cpp"
-    #include "../../PluginSources/vita/Source/interface_editor_sections.cpp"
-    #include "../../PluginSources/vita/Source/interface_editor_sections2.cpp"
-    #include "../../PluginSources/vita/Source/interface_wavetable.cpp"
-    #include "../../PluginSources/vita/Source/plugin.cpp"
+    #include "Code/Source/common.cpp"
+    #include "Code/Source/synthesis.cpp"
+    #include "Code/Source/interface_look_and_feel.cpp"
+    #include "Code/Source/interface_editor_components.cpp"
+    #include "Code/Source/interface_editor_sections.cpp"
+    #include "Code/Source/interface_editor_sections2.cpp"
+    #include "Code/Source/interface_wavetable.cpp"
+    #include "Code/Source/plugin.cpp"
 }
 
 #include "../Host/PluginCatalog.h"
@@ -279,6 +279,215 @@ namespace
         };
         return s;
     }());
+}
+
+//==============================================================================
+// (7.0.3) Vita's sampler: a Drum Loop and a Chord made by Aquanode Modular's own instruments
+// (the menu on the sample's name). Each is a fresh instance of the plugin, rolled a preset by its
+// own generator (the Random Plugin Preset module's), played on a thread of its own, the sample
+// handed back on the message thread - where the instance was made and is let go again.
+namespace
+{
+    namespace rp = aquanode::plugins::randompreset;
+    constexpr double kMakeRate = 48000.0;
+
+    // the dice for a seed: the seed stirred first, so seeds near each other throw unlike numbers
+    juce::Random diceFor (juce::uint32 seed)
+    {
+        juce::uint64 x = (juce::uint64) seed + 0x9e3779b97f4a7c15ull;
+        x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
+        x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
+        juce::Random r ((juce::int64) (x ^ (x >> 31)));
+        r.nextInt(); r.nextInt();
+        return r;
+    }
+
+    juce::RangedAudioParameter* paramWithId (juce::AudioProcessor& p, const juce::String& id)
+    {
+        for (auto* prm : p.getParameters())
+            if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (prm); r != nullptr && r->getParameterID() == id)
+                return r;
+        return nullptr;
+    }
+
+    void normalise (juce::AudioBuffer<float>& b)
+    {
+        const float peak = b.getMagnitude (0, b.getNumSamples());
+        if (peak > 1.0e-5f)
+            b.applyGain (0.89f / peak);   // (-1 dB)
+    }
+
+    // the rendering on its own thread, the result (and the instance) back on the message thread
+    void renderThenHand (std::shared_ptr<juce::AudioProcessor> plugin, juce::String name,
+                         std::function<juce::AudioBuffer<float> (juce::AudioProcessor&)> render,
+                         aqp_vita::SampleMadeFn done)
+    {
+        auto job = [plugin, name, render, done]() mutable
+        {
+            auto audio = render (*plugin);
+            normalise (audio);
+            auto keep = std::move (plugin);
+            juce::MessageManager::callAsync ([keep, audio, name, done]() mutable
+            {
+                done (std::move (audio), kMakeRate, name);
+                keep.reset();
+            });
+        };
+        if (! juce::Thread::launch (job))
+            job();
+    }
+
+    void makeDrumLoop (juce::uint32 seed, aqp_vita::SampleMadeFn done)
+    {
+        std::shared_ptr<juce::AudioProcessor> groove (aquanode::plugins::createOriginal ("covegroove", kMakeRate).release());
+        if (groove == nullptr) { done ({}, kMakeRate, {}); return; }
+        auto rng = diceFor (seed);
+        juce::String name = "Drum Loop";
+        if (const auto* src = rp::find ("covegroove"); src != nullptr && src->roll)
+            name = "Drum Loop " + src->roll (*groove, rng.nextInt (5), 0, 0, seed);
+        // on its own clock, one bar or two
+        if (auto* clock = paramWithId (*groove, "clock")) clock->setValueNotifyingHost (clock->convertTo0to1 (0.0f));
+        if (auto* bars = paramWithId (*groove, "bars"); bars != nullptr && bars->convertFrom0to1 (bars->getValue()) > 1.0f)
+            bars->setValueNotifyingHost (bars->convertTo0to1 (1.0f));
+        double bpm = 138.0, barCount = 1.0;
+        if (auto* t = paramWithId (*groove, "tempo")) bpm = juce::jlimit (60.0, 200.0, (double) t->convertFrom0to1 (t->getValue()));
+        if (auto* bars = paramWithId (*groove, "bars")) barCount = bars->convertFrom0to1 (bars->getValue()) >= 0.5f ? 2.0 : 1.0;
+        if (auto* run = paramWithId (*groove, "run")) run->setValueNotifyingHost (1.0f);
+        const int loop = (int) std::lround (barCount * 4.0 * 60.0 / bpm * kMakeRate);
+
+        renderThenHand (groove, name, [loop] (juce::AudioProcessor& p)
+        {
+            // the loop twice over, the second kept: its start already has the end's echoes in it
+            constexpr int block = 512;
+            juce::AudioBuffer<float> out (2, loop), io (2, block);
+            juce::MidiBuffer midi;
+            for (int done = 0; done < 2 * loop; done += block)
+            {
+                const int n = juce::jmin (block, 2 * loop - done);
+                juce::AudioBuffer<float> view (io.getArrayOfWritePointers(), 2, n);
+                view.clear();
+                midi.clear();
+                p.processBlock (view, midi);
+                for (int i = 0; i < n; ++i)
+                    if (const int at = done + i - loop; at >= 0)
+                        for (int c = 0; c < 2; ++c)
+                            out.setSample (c, at, view.getSample (c, i));
+            }
+            return out;
+        }, std::move (done));
+    }
+
+    // MIDI Add's chord menu (GraphicMidiAddModule's), over C4 - the note the sampler plays as it is
+    struct ChordShape { const char* name; int count; int notes[6]; };
+    const ChordShape kChordShapes[] = {
+        { "DnB Chord", 6, { 0, 4, -1, -5, -15, -27 } }, { "Minor 7th", 4, { 0, 3, 7, 10 } },
+        { "Minor 9th", 5, { 0, 3, 7, 10, 14 } },         { "6/9", 5, { 0, 4, 7, 9, 14 } },
+        { "Major 7th", 4, { 0, 4, 7, 11 } } };
+
+    void makeChord (juce::uint32 seed, aqp_vita::SampleMadeFn done)
+    {
+        // any synth that rolls chords of its own - or else pads, or else keys
+        struct Choice { const rp::Source* source; int kind; };
+        std::vector<Choice> choices;
+        for (const auto* src : rp::sources())
+        {
+            if (src->roll == nullptr || aquanode::plugins::isEffectPluginId (src->pluginId)
+                || src->pluginId == "covegroove" || src->pluginId == "tabla" || src->pluginId == "slicer")
+                continue;
+            const auto& kinds = rp::listsOf (*src).kinds;
+            int found = -1;
+            for (const char* want : { "Chord", "Pad", "Keys" })
+            {
+                for (int k = 0; k < kinds.size() && found < 0; ++k)
+                    if (kinds[k].containsIgnoreCase (want)) found = k;
+                if (found >= 0) break;
+            }
+            if (found >= 0)
+                choices.push_back ({ src, found });
+        }
+        if (choices.empty()) { done ({}, kMakeRate, {}); return; }
+        auto rng = diceFor (seed);
+        const auto pick = choices[(size_t) rng.nextInt ((int) choices.size())];
+        std::shared_ptr<juce::AudioProcessor> synth (aquanode::plugins::createOriginal (pick.source->pluginId, kMakeRate).release());
+        if (synth == nullptr) { done ({}, kMakeRate, {}); return; }
+        const auto& lists = rp::listsOf (*pick.source);
+        pick.source->roll (*synth, pick.kind, lists.defaultGenre, lists.defaultEngine, seed);
+        const auto& shape = kChordShapes[(size_t) rng.nextInt ((int) std::size (kChordShapes))];
+        const juce::String name = juce::String (shape.name) + " (" + pick.source->name + ")";
+
+        renderThenHand (synth, name, [shape] (juce::AudioProcessor& p)
+        {
+            constexpr int block = 512;
+            const int hold = (int) (2.5 * kMakeRate), tailMax = (int) (2.5 * kMakeRate);
+            juce::AudioBuffer<float> io (2, block);
+            std::vector<float> l, r;
+            juce::MidiBuffer midi;
+            // a moment for the synth to settle, then the chord held, then its release
+            for (int i = 0; i < 4; ++i) { io.clear(); midi.clear(); p.processBlock (io, midi); }
+            int quietFor = 0;
+            for (int at = 0; at < hold + tailMax; at += block)
+            {
+                io.clear();
+                midi.clear();
+                if (at == 0)
+                    for (int n = 0; n < shape.count; ++n)
+                        midi.addEvent (juce::MidiMessage::noteOn (1, 60 + shape.notes[n], (juce::uint8) 100), 0);
+                if (at <= hold && at + block > hold)
+                    for (int n = 0; n < shape.count; ++n)
+                        midi.addEvent (juce::MidiMessage::noteOff (1, 60 + shape.notes[n]), hold - at);
+                p.processBlock (io, midi);
+                for (int i = 0; i < block; ++i)
+                {
+                    l.push_back (io.getSample (0, i));
+                    r.push_back (io.getSample (io.getNumChannels() > 1 ? 1 : 0, i));
+                }
+                // the release ends once it is silent for a fifth of a second
+                quietFor = at > hold && io.getMagnitude (0, block) < 3.0e-4f ? quietFor + block : 0;
+                if (quietFor > (int) (0.2 * kMakeRate))
+                    break;
+            }
+            juce::AudioBuffer<float> out (2, (int) l.size());
+            std::copy (l.begin(), l.end(), out.getWritePointer (0));
+            std::copy (r.begin(), r.end(), out.getWritePointer (1));
+            return out;
+        }, std::move (done));
+    }
+
+    // (7.0.3) a table sent here (the Wavetable Morph's Send to): into oscillator 1, as its own
+    // tables go there (through the editor when it is open, so it shows at once)
+    const bool vitaTablesTaken = aquanode::plugins::registerTableReceiver ("vita", "oscillator 1",
+        [] (juce::AudioProcessor& p, const std::vector<float>& frames, const juce::String& name) -> juce::String
+    {
+        auto* v = dynamic_cast<aqp_vita::SynthPlugin*> (&p);
+        if (v == nullptr) return "it is not Vita";
+        if (frames.size() < 2048) return "the table is empty";
+        auto table = aqp_vita::VitaWavetables::fromFrames (name.toStdString(), frames);
+        if (auto* gui = v->getGuiInterface(); gui != nullptr && gui->getGui() != nullptr)
+            gui->getGui()->loadWavetable (0, table);
+        else if (auto* creator = v->getWavetableCreator (0))
+        {
+            creator->jsonToState (table);
+            creator->render();
+        }
+        return {};
+    });
+
+    const bool vitaSampleMakerSet = []
+    {
+        aqp_vita::aquanodeSampleMaker() = [] (int kind, juce::uint32 seed, aqp_vita::SampleMadeFn done)
+        {
+            if (kind == 0) makeDrumLoop (seed, std::move (done));
+            else           makeChord (seed, std::move (done));
+        };
+        return true;
+    }();
+}
+
+// (7.1.7) the same for Enhanced Vita's sampler (PluginVitaEnhanced.cpp)
+void aqVitaMakeSample (int kind, juce::uint32 seed, std::function<void (juce::AudioBuffer<float>, double, juce::String)> done)
+{
+    if (kind == 0) makeDrumLoop (seed, std::move (done));
+    else           makeChord (seed, std::move (done));
 }
 
 //==============================================================================

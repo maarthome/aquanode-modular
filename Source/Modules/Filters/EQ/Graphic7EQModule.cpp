@@ -83,7 +83,7 @@ namespace graphic7
 
     // the resonance taming (the Resonance Suppressor's way): n bands listening (6.9.20: 8 to 48,
     // 24 as before), each cut where it stands out above its quieter neighbours by more than
-    // Threshold (4 dB before), at most Max Cut (24 dB before). A region bank (6.9.20) does the
+    // Threshold (4 dB before), at most Cut (24 dB before). A region bank (6.9.20) does the
     // same on the whole sound inside the Suppress-only dots' regions, and lifts instead of cutting
     // inside the Excite-only dots' regions (each band as far as its dots allow).
     struct Tamer
@@ -255,7 +255,7 @@ public:
                                            { "EQ + Suppress", "EQ Only", "Suppress Only", "Excite Only" }, 0, i, 2)
                                     .noMod().visibleWhen ("selected", (float) i));
         d.params.push_back (makeCombo  ("bands",     "Bands",     { "8", "12", "16", "24", "32", "48" }, 3, 9, 2).noMod());
-        d.params.push_back (makeRotary ("maxCut",    "Cut",       0.0f, 48.0f, 24.0f, 9, "dB"));   // (6.9.21: was Max Cut)
+        d.params.push_back (makeRotary ("maxCut",    "Cut",       0.0f, 48.0f, 24.0f, 9, "dB"));   // (6.9.21: the old name was longer)
         d.params.push_back (makeRotary ("threshold", "Threshold", 0.0f, 12.0f, 4.0f, 9, "dB"));
         // (6.9.21) each dot's Amount: more (or less) of its suppression / excitation - deeper and further
         for (int i = 0; i < graphic7::kBands; ++i)
@@ -304,7 +304,7 @@ public:
                 if (role[i] >= roleSuppressOnly) anyRegion = true;
             }
             updateDeltaAmounts();
-            // (6.9.20) Bands, Threshold, Max Cut; the regions of the Suppress / Excite Only dots
+            // (6.9.20) Bands, Threshold, Cut; the regions of the Suppress / Excite Only dots
             const int nb = kBandChoices[juce::jlimit (0, 5, (int) param (pBands))];
             if (nb != numBands) { numBands = nb; tamer.prepare (sampleRate, nb); regionBank.prepare (sampleRate, nb); }
             // (to a hundredth of a dB: the knobs' 4 and 24 dB exactly, as the suppressor had them fixed before)

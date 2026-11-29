@@ -16,6 +16,7 @@
 // picked folders with listChildren. Any thread (JNI attaches it).
 //==============================================================================
 #include <JuceHeader.h>
+#include <map>
 
 namespace aqp::android
 {
@@ -173,4 +174,65 @@ namespace aqp::files
         in->readIntoMemoryBlock (out);
         return out.getSize() > 0 ? juce::String() : juce::String ("the file is empty");
     }
+
+    //==========================================================================
+    // (7.1.2) A picked folder works on a copy (AndroidFileChooserShim.h): what a
+    // plugin then writes into the copy (an export) goes back into the folder. Which
+    // files those are was told by the clock - written after the copy was made - but
+    // a file's time counts whole seconds on Android (and Linux), and an export that
+    // takes less than one (a drum loop's slices) left every file "as old as the
+    // copy": nothing went back, the folder stayed empty. Now each copy is noted as
+    // it is made (its size and contents) and dated far back; afterwards a file is
+    // new if it was not copied, changed if its size, date or - only when those are
+    // all the same - its contents differ.
+    struct FolderSnapshot
+    {
+        // the date a copy gets (2000-01-01): no file a plugin writes is that old
+        static juce::Time copiedTime() { return juce::Time ((juce::int64) 946684800000); }
+
+        // a file newly copied in: noted, and dated back
+        void noteCopied (const juce::File& f, const void* data, size_t size)
+        {
+            Entry e;
+            e.size = (juce::int64) size;
+            e.hash = hashOf (data, size);
+            e.dated = f.setLastModificationTime (copiedTime()) && f.getLastModificationTime() == copiedTime();
+            e.time = f.getLastModificationTime().toMilliseconds();
+            entries[f.getFullPathName()] = e;
+        }
+
+        // written (or rewritten) since it was noted
+        bool isNewOrChanged (const juce::File& f) const
+        {
+            const auto it = entries.find (f.getFullPathName());
+            if (it == entries.end())
+                return true;
+            const auto& e = it->second;
+            if (f.getSize() != e.size)
+                return true;
+            if (f.getLastModificationTime().toMilliseconds() != e.time)
+                return true;
+            if (e.dated)
+                return false;   // (still the date it was given: nobody wrote it)
+            juce::MemoryBlock mb;   // (it could not be dated back: its contents tell)
+            if (! f.loadFileAsData (mb))
+                return true;
+            return hashOf (mb.getData(), mb.getSize()) != e.hash;
+        }
+
+        size_t size() const { return entries.size(); }
+
+    private:
+        struct Entry { juce::int64 size { 0 }, time { 0 }; juce::uint64 hash { 0 }; bool dated { false }; };
+
+        // FNV-1a, 64 bits: enough to tell a file from what it was
+        static juce::uint64 hashOf (const void* data, size_t size)
+        {
+            juce::uint64 h = 14695981039346656037ull;
+            const auto* p = static_cast<const juce::uint8*> (data);
+            for (size_t i = 0; i < size; ++i) { h ^= p[i]; h *= 1099511628211ull; }
+            return h;
+        }
+        std::map<juce::String, Entry> entries;
+    };
 }

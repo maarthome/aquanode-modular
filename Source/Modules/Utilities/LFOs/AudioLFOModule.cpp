@@ -3,7 +3,8 @@
 // on a filter's cutoff or an oscillator's pitch it makes AM- and FM-like sounds.
 // Key Track: the rate follows the note (Ratio x its pitch), so the modulation
 // stays in tune with what plays. Saw and Square are band-limited (polyBLEP), so
-// they do not alias at high rates. Retrig Note starts each note at Phase. Mod
+// they do not alias at high rates. Random S&H holds a new random value for
+// every cycle (random steps). Retrig Note starts each note at Phase. Mod
 // Out for any knob, Audio Out to hear it or to use it as audio (half level).
 // Per voice. Outputs: Mod Out, Audio Out.
 //==============================================================================
@@ -21,10 +22,11 @@ public:
         ModuleDescriptor d;
         d.typeId = "util.audiolfo";
         d.displayName = "Audio LFO";
-        d.searchKeywords = "audio rate lfo fm am modulation fast key track";
+        d.searchKeywords = "audio rate lfo fm am modulation fast key track random sample and hold s&h steps";
         d.description = "An LFO from very slow up to audio rates (20 kHz): on a cutoff or a pitch it makes AM- and FM-like "
                         "sounds. Key Track lets the rate follow the note (Ratio x its pitch). Saw and Square stay clean at "
-                        "high rates. Retrig Note starts each note at Phase. Mod Out drives any knob; Audio Out is the same "
+                        "high rates. Random S&H jumps to a new random value every cycle and holds it (random steps). "
+                        "Retrig Note starts each note at Phase. Mod Out drives any knob; Audio Out is the same "
                         "wave as sound (half level).";
         d.section = ModuleSection::Utility;
         d.sidebarOrder = 14;
@@ -32,7 +34,7 @@ public:
         auto rate = makeRotary ("rate", "Rate", 0.01f, 20000.0f, 5.0f, 0, "Hz", true).visibleWhen ("keyTrack", 0.0f);
         rate.textFromValue = [] (double v) { return v >= 1000.0 ? juce::String (v / 1000.0, 2) + " kHz" : juce::String (v, v < 10.0 ? 2 : (v < 100.0 ? 1 : 0)) + " Hz"; };
         d.params = {
-            makeCombo ("wave", "Wave", { "Sine", "Triangle", "Saw", "Square" }, 0, 0, 2).noMod(),
+            makeCombo ("wave", "Wave", { "Sine", "Triangle", "Saw", "Square", "Random S&H" }, 0, 0, 2).noMod(),
             rate,
             makeCombo ("keyTrack", "Key Track", { "Off", "On" }, 0, 0, 2).noMod(),
             makeRotary ("ratio", "Ratio", 0.125f, 16.0f, 1.0f, 0, "x", true).visibleWhen ("keyTrack", 1.0f),
@@ -47,11 +49,15 @@ public:
     VoiceMode voiceMode() const override { return VoiceMode::PerVoice; }
     void prepare (double sr) override { SynthModule::prepare (sr); reset(); }
     void reset() override { for (int v = 0; v < kMaxVoices; ++v) voiceReset (v); }
-    void voiceReset (int v) override { phase[v] = 0.0; note[v] = 60.0f; }
+    void voiceReset (int v) override { phase[v] = 0.0; note[v] = 60.0f; held[v] = nextRandom (v); }
     void voiceNoteOn (int v, int n, bool retrigger) override
     {
         note[v] = (float) n;
-        if (param (pRetrig) > 0.5f && ! retrigger) phase[v] = param (pPhase) / 360.0;
+        if (param (pRetrig) > 0.5f && ! retrigger)
+        {
+            phase[v] = param (pPhase) / 360.0;
+            held[v] = nextRandom (v);   // Random S&H: a retriggered note starts on a fresh step
+        }
     }
 
     void processVoiceSample (int v, const StereoFrame*, StereoFrame* outputs) override
@@ -66,8 +72,11 @@ public:
             case 1:  y = (float) (p < 0.5 ? 4.0 * p - 1.0 : 3.0 - 4.0 * p); break;
             case 2:  y = (float) (2.0 * p - 1.0 - blep (p, dt)); break;
             case 3:  y = (float) ((p < 0.5 ? 1.0 : -1.0) + blep (p, dt) - blep (std::fmod (p + 0.5, 1.0), dt)); break;
+            case 4:  y = held[v]; break;   // Random S&H: the step this cycle holds
             default: y = (float) std::sin (juce::MathConstants<double>::twoPi * p); break;
         }
+        if (p + dt >= 1.0)
+            held[v] = nextRandom (v);      // a new cycle: a new random step (from the next sample on)
         phase[v] = p + dt - std::floor (p + dt);
         if (param (pPolarity) > 0.5f) y = 0.5f * (y + 1.0f);
         const float out = y * param (pAmount) * 0.01f;
@@ -85,8 +94,19 @@ private:
         return 0.0;
     }
 
+    // Random S&H: each voice its own stream of steps, -1 .. 1
+    float nextRandom (int v)
+    {
+        auto& s = rng[v];
+        if (s == 0) s = 0x9E3779B9u * (juce::uint32) (v + 1);
+        s ^= s << 13; s ^= s >> 17; s ^= s << 5;          // xorshift32
+        return (float) ((double) s / 4294967295.0 * 2.0 - 1.0);
+    }
+
     double phase[kMaxVoices] {};
     float note[kMaxVoices] {};
+    float held[kMaxVoices] {};
+    juce::uint32 rng[kMaxVoices] {};
 };
 
 AQUANODE_REGISTER_MODULE (AudioLFOModule, AudioLFOModule::descriptor)

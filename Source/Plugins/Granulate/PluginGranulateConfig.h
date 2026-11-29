@@ -9,4 +9,4 @@
 #define JucePlugin_ProducesMidiOutput 0
 #define JucePlugin_IsMidiEffect 0
 
- #define AQP_GRANULATE_SRC(file) AQP_STRINGIFY(../../PluginSources/granulate/file)
+ #define AQP_GRANULATE_SRC(file) AQP_STRINGIFY(../../Plugins/Granulate/Code/file)

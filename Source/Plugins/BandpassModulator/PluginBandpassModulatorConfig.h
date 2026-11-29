@@ -9,4 +9,4 @@
 #define JucePlugin_ProducesMidiOutput 0
 #define JucePlugin_IsMidiEffect 0
 
- #define AQP_BANDPASSMOD_SRC(file) AQP_STRINGIFY(../../PluginSources/bandpassmod/file)
+ #define AQP_BANDPASSMOD_SRC(file) AQP_STRINGIFY(../../Plugins/BandpassModulator/Code/file)

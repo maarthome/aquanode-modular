@@ -1,12 +1,12 @@
 // Granulate FX, compiled into Aquanode Modular: the plugin's sources (Aquanode
-// Modular's own copy, in Source/PluginSources/granulatefx, from aquanode-plugins)
+// Modular's own copy, in Source/Plugins/GranulateFX/Code, from aquanode-plugins)
 // inside namespace aqp_granulatefx (see PluginPrelude.h), and its GUI module.
 #include "PluginGranulateFXConfig.h"
 
 namespace aqp_granulatefx
 {
-    #include "../../PluginSources/granulatefx/PluginProcessor.cpp"
-    #include "../../PluginSources/granulatefx/PluginEditor.cpp"
+    #include "Code/PluginProcessor.cpp"
+    #include "Code/PluginEditor.cpp"
 }
 
 #include "../Host/PluginCatalog.h"

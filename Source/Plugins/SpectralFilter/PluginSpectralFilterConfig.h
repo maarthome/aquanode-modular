@@ -12,4 +12,4 @@
 #define JucePlugin_ProducesMidiOutput 0
 #define JucePlugin_IsMidiEffect 0
 
- #define AQP_SPECTRALFILTER_SRC(file) AQP_STRINGIFY(../../PluginSources/spectralfilter/file)
+ #define AQP_SPECTRALFILTER_SRC(file) AQP_STRINGIFY(../../Plugins/SpectralFilter/Code/file)

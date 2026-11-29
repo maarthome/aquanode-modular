@@ -1,12 +1,12 @@
 // AliasSynth, compiled into Aquanode Modular: the plugin's sources (Aquanode
-// Modular's own copy, in Source/PluginSources/aliassynth) inside namespace aqp_aliassynth
+// Modular's own copy, in Source/Plugins/AliasSynth/Code) inside namespace aqp_aliassynth
 // (see PluginPrelude.h), and its GUI module.
 #include "PluginAliasSynthConfig.h"
 
 namespace aqp_aliassynth
 {
-    #include "../../PluginSources/aliassynth/PluginProcessor.cpp"
-    #include "../../PluginSources/aliassynth/PluginEditor.cpp"
+    #include "Code/PluginProcessor.cpp"
+    #include "Code/PluginEditor.cpp"
 }
 
 #include "../Host/PluginCatalog.h"

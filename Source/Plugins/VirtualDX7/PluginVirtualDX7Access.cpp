@@ -26,7 +26,7 @@ namespace aquanode::plugins::virtualdx7
 // (Presets/FMVoices.cpp), of one category or any - always on its built-in
 // engine (a ROM loaded through its window is put away again); saved as a
 // single-voice .syx
-#include "../../Presets/DX7Generator.h"
+#include "../../Engine/Presets/DX7Generator.h"
 #include "../Host/RandomPresetSources.h"
 namespace
 {

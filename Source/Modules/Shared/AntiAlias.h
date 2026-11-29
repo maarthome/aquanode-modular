@@ -1,6 +1,6 @@
 #pragma once
 // (6.9.21) CPU > Anti-alias: one switch for the whole app (remembered, not part of a patch).
-// Off (the default): every module as it always was. On: the oscillators that fold harmonics
+// (7.0.3: on by default.) Off: every module as it always was. On: the oscillators that fold harmonics
 // above the top of the audio range back down (aliasing, heard as off-key tones on high notes)
 // band-limit themselves - polyBLEP corrections at their jumps, partials above the limit left out,
 // or a wavetable's frames with the top harmonics taken away. Modules that are already clean
@@ -12,7 +12,7 @@ namespace aquanode
 {
     inline std::atomic<bool>& antiAliasEnabled()
     {
-        static std::atomic<bool> on { false };
+        static std::atomic<bool> on { true };   // (7.0.3: on unless switched off)
         return on;
     }
     inline bool antiAliasOn() { return antiAliasEnabled().load (std::memory_order_relaxed); }

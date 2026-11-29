@@ -16,4 +16,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins (patch-version files live there too):
 //     #include AQP_TAPELECTRIC_SRC(PluginProcessor.h)
- #define AQP_TAPELECTRIC_SRC(file) AQP_STRINGIFY(../../PluginSources/tapelectric/file)
+ #define AQP_TAPELECTRIC_SRC(file) AQP_STRINGIFY(../../Plugins/TapElectric/Code/file)

@@ -16,4 +16,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins (patch-version files live there too):
 //     #include AQP_ALPHABETA_SRC(PluginProcessor.h)
- #define AQP_ALPHABETA_SRC(file) AQP_STRINGIFY(../../PluginSources/alphabeta/file)
+ #define AQP_ALPHABETA_SRC(file) AQP_STRINGIFY(../../Plugins/AlphaBeta/Code/file)

@@ -15,4 +15,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins (patch-version files live there too):
 //     #include AQP_ALIASSYNTH_SRC(PluginProcessor.h)
- #define AQP_ALIASSYNTH_SRC(file) AQP_STRINGIFY(../../PluginSources/aliassynth/file)
+ #define AQP_ALIASSYNTH_SRC(file) AQP_STRINGIFY(../../Plugins/AliasSynth/Code/file)

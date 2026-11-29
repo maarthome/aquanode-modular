@@ -4,13 +4,17 @@
 
 ## Downloads
 
-See the builds in the [Releases](https://github.com/aquanodemusic/aquanode-modular/releases) page. The current version is 7.0.0.
+See the builds in the [Releases](https://github.com/aquanodemusic/aquanode-modular/releases) page. The current version is 7.2.1.
 
 ---
 
 ## Overview
 
-**Aquanode Modular** is a free, versatile modular synthesizer written in JUCE/C++ precompiled for Android and Windows, in the form of both a VST3 plugin and standalone `.exe`, with an effect version, **Aquanode Modular FX**, also precompiled as a Windows VST3. Whether you want to load the VST3 version of Aquanode Modular inside your favourite DAW or use the DAW-functionalities of Aquanode Modular to host external VST3 plugins, or any combination in between, is completely up to you.
+**Aquanode Modular** is a free, versatile modular synthesizer written in JUCE v9.0.6 / C++ precompiled for Android (`.apk`), Linux (untested, Standalone and `.so` Synth) and Windows (in the form of both a VST3 plugin and standalone `.exe`, with an effect version, **Aquanode Modular FX**, also precompiled as a Windows VST3). 
+
+Mac Versions of Aquanode Modular and my previous standalone plugins are available thanks to CutUp Studios [here](https://github.com/lnswlrd/aquanode-plugins).
+
+Whether you want to load the VST3 version of Aquanode Modular inside your favourite DAW or use the DAW-functionalities of Aquanode Modular to host external VST3 plugins, or any combination in between, is completely up to you.
 
 Inspired by classic hardware and digital modular environments, Aquanode Modular is an experimental playground to place modules, drag patch cables, and build complex sounds out of simple blocks. Other synthesizers and effects of mine, such as Phizmo or VirtualDX7, are built in as plugins, each playable with its own interface or taken apart into modules.
 
@@ -34,7 +38,7 @@ Round sockets carry audio, square ones modulation, rounded squares with a cyan r
 
 ### Features
 
-Aquanode Modular's versatility comes from a large amount of well-rounded modules (currently 215, plus the plugins' own modules, minus one on Android which has no VST3 import module) from the combination of sound generators such as Chord Wavetable Synthesizers, physically modelled Pianos and Granulators as well as effects such as Cepstral Impulse Response Generators, Dub Delays, Resonators and Pitch Quantizers in combination with a modular setup where you can freely link all these modules in any order you desire. A Random Plugin Preset module builds a preset from scratch using predefined categories for a quick-start into sounddesign.
+Aquanode Modular's versatility comes from a large amount of well-rounded modules (currently 222, plus the plugins' own modules, minus one on Android which has no VST3 import module) from the combination of sound generators such as Chord Wavetable Synthesizers, physically modelled Pianos and Granulators as well as effects such as Cepstral Impulse Response Generators, Dub Delays, Resonators and Pitch Quantizers in combination with a modular setup where you can freely link all these modules in any order you desire. A Random Plugin Preset module builds a preset from scratch using predefined categories for a quick-start into sounddesign.
 
 On top of that, it allows for Feedback Loops where you can route the output of an effect back into itself or somewhere earlier in the patch - something that many other plugins don't allow you to do as it *can* produce loud volume spikes, however the sounds you can get out of this are special: For example, a feedback loop of a Pitch Shifter and Reverb gives you a shimmer reverb without Aquanode Modular having a shimmer reverb module by itself.
 
@@ -78,20 +82,21 @@ Click on a heading to open it. All in all there are 215 modules and 45 plugins, 
 | `Source/Editor` | The interface: window and top bar, patch canvas, module cards, sidebar, colour panel, Mutator, Modulation table, on-screen keyboard. |
 | `Source/Modules` | Every module, in folders named like the sidebar. `Core` has the base classes and the module list (`ModuleRegistry.cpp`), `Shared` the shared DSP. |
 | `Source/Platform` | Android only: the system file picker and document folders. |
-| `Source/Plugins` | The built-in plugins' card wrappers and patch versions, the plugin catalogue and the VST3 host. |
-| `Source/PluginSources` | The plugins' own sources, with the small changes needed to run inside Aquanode Modular. |
-| `Source/Presets` | Random Preset and Add Effect: the engines, genre recipes, DX7 voice generator and hand-made presets. |
+| `Source/Engine/Presets` | Random Preset and Add Effect: the engines, genre recipes, DX7 voice generator and hand-made presets. |
+| `Source/Plugins` | A folder per built-in plugin: its card wrapper and patch version, and in `Code` the plugin's own sources, with the small changes needed to run inside Aquanode Modular instead of standalone (from the now archived Aquanode-Plugin-Bundle Repository). `Host` has the plugin catalogue and the VST3 host. |
 | `Source/Resources` | The Aquanode Modular Logo / Icon. |
 </details>
 <details>
-<summary><strong>Sound Generation (52)</strong></summary>
+<summary><strong>Sound Generation (55)</strong></summary>
 
 | Module | Description |
 | :--- | :--- |
 | 303 | Bass line synth fitted to recordings of the original hardware. Plays from MIDI (Free, Mono with slide, Poly) or its own 1-4 bar pattern grid, with RANDOM hooks (arps, octaves, acid lines, ambient drifts). |
 | 808 | The 808's sixteen voices on 4 x 4 pads, modelled and fitted to recordings of the machine at every knob setting; its own Tone, Decay, Snappy and Tuning plus three knobs on the model per pad. |
 | 909 | The 909's voices on 4 x 4 pads, modelled and fitted to recordings of the machine; any of its 71 fitted sounds on any pad. |
-| Additive | Draw up to 64 harmonics, shaped by Tilt, Odd/Even and Stretch. |
+| Break Kit | Two drum breaks' slices on 4 x 4 pads, resynthesized: models fitted to the slices, not the recordings - everything under 2.5 kHz (the kick, the snare's shell, the toms, the room) as up to 64 decaying sines per hit, each from where it starts, and only what lies above (hats, wires, cymbals, the air) as 64 bands of noise on a fine time grid; each real attack in a slice its own hit, the strike a noise burst blended with a click. Kit 1 / Kit 2, from C2 up like the Slicer's export; Decay lets a slice ring past its cut; Attack, Body and Noise per pad. |
+| Tabla Kit | A tabla's strokes on 4 x 4 pads, resynthesized from recorded strokes (Ghe open and bent, Na, Ta, Tin, Taka), Dha and Dhin both drums at once. Pick says which stroke a pad plays: By Velocity (soft to hard), or the Character knob through the bol's strokes, Stepped (one of them) or Smooth (blended between two, so the knob glides through the drum's characters) - the knob shows the stroke's number, the pad its bol; Attack, Bend and Ring per pad. |
+| Additive | Draw up to 256 harmonics, shaped by Tilt, Odd/Even and Stretch; Lock To pulls every partial onto a scale - or onto a chord (Chord Major, 6/9, m7, Maj9, m11, 13, Quartal ... on its Root, in any octave, so any key plays that chord), by Amount. Engine Enhanced moves them around as a spectral synth does: a spectral Filter (low / high / band pass, peak, notch, comb, vowel formants), Shift, Spread, Drift, Width and per-partial Move drawn on the card, which also shows where they sound; Generate rolls a sound in eleven available kinds. |
 | Analog | The FM Oscillator with per-voice drift, random phases and up to 7-voice unison. |
 | Bowed | A bowed string (bow between bridge and neck, stick-slip friction) or a clarinet (reed and bore) that sustains while a key is held - straight from MIDI, nothing to patch; velocity sets the bow speed, aftertouch (or MPE pressure) leans into it. |
 | Chord Table | Generated chord wavetables with 16-voice chord-stacked unison and spectral morphs. |
@@ -124,6 +129,7 @@ Click on a heading to open it. All in all there are 215 modules and 45 plugins, 
 | Random Plugin Preset | One of the synth plugins (AlphaBeta, Aquanova, Aqua Vibrio, Massif, Phizmo, Reflex, Tidebreeze, VirtualDX7) playing a preset its own generator rolled: pick the Plugin, its Engine (Native or Original, for AlphaBeta and Aqua Vibrio), the Kind of preset (Anything by default) and, for Massif, a Genre; Apply rolls one. Plugin Window shows it in the plugin's own window, Save Preset writes it as the plugin's own preset file (.massif, .abpreset, .aquanova, .json, .phizmo, .xml, .tidebreeze, or a single-voice .syx for VirtualDX7), Open in Plugin puts the plugin itself with this preset in the module's place. VirtualDX7 always uses its built-in engine and picks from the built-in FM voices of the FM row. The patch keeps the plugin's whole state, so it plays the same preset when reopened. |
 | Raw Data | Any file read as sound (Encoding, Byte Order, Channels, Start Offset, Amount, Sample Rate, Detect, Import), played like the Sampler. |
 | Resynth Piano | A piano rebuilt from 33 recorded notes as partials, hammer samples and noise (no recordings inside, 1 MB). |
+| Sample Foundry | A warping sampler: Warp plays the sample in time with the patch at any key - its tempo found on load (Seg. BPM), warp markers set in the waveform (one on every hit at a tap), six modes: Beats (the hits whole, Preserve, Transient Loop, Envelope), Tones and Texture (grains, Grain Size, Flux), Re-Pitch (tape), Complex and Enhanced (Rubber Band R3, four voices, Enhanced with Formants). Load Sample takes a file, a built-in drum (the kits of Cove Groove and the Drum Pads, the Break Kit's slices and the Tabla Kit's strokes, as a One-Shot) or a new recording: Rec / Pause records Rec In (notes or not), each pause makes the take the sample, recording again goes on from there. The sample and its markers are saved with the patch. |
 | Sampler | Keyboard-mapped sample player with a zoomable waveform; Save Sample writes the chosen interval played at any key (Save As -36..+36 st) as FLAC or WAV. |
 | Snare | Two shell tones and a noise burst for the wires. |
 | Super | A supersaw designer: seven saws in two designs (A, B) with Morph between them, the classic late-90s layout to start from, a tracking high-pass, a filter, Chord and an arpeggiator with Latch. |
@@ -135,9 +141,10 @@ Click on a heading to open it. All in all there are 215 modules and 45 plugins, 
 | Warp | Band-limited morphing oscillator with seven phase warps, 16-voice unison and a Random Amp spectral morph. |
 | Wavefold | West Coast-style FM into a wavefolder, no filter. |
 | Wavetable | Scans a sample as single-cycle frames. |
+| Wavetable Morph | Two wavetables (files, built-in tables or freshly generated ones) blended into a new one: crossfade, spectral, log spectral, cepstral (A's harmonics through B's spectral envelope), partials travelling from A to B, difference, spectral difference, ring, spectral peak / min and odd / even. Across spreads the morph over the table so Position scans it; Listen plays A, B or the result (the default). Save writes the result as a WAV, Send to puts it into a Wavetable, a Filter Table EQ, another Wavetable Morph, Vita, Massif, AlphaBeta or PhizmOsc. |
 | Wind | Physically modelled flute, pan flute and clarinet; aftertouch (or MPE pressure) blows harder. |
 | Drum Morpher | Four drum sounds at the corners of a square, and the cursor anywhere in it plays a new drum made from them: lined up at their attack, decay and end, their cepstral tone shapes and pitched partials blended. |
-| Random Preset Cloud | The synth plugins' presets as a map of coloured dots, similar sounds close together - tap one to play it. |
+| Random Preset Cloud | The synth plugins' presets as a map of coloured dots, similar sounds close together - tap one to play it. Open Preset / Open Position adds the synth as a card of its own (in Fruit DAW: in the first empty lane). |
 | Sitar | A sitar, physically modelled: a wire-plucked string on the broad, curved bridge (jawari) that makes it buzz - the louder the swing, the brighter, so the bright formant sweeps down through every note - with eleven sympathetic strings. |
 | Aqua Drumkit | The drum modules' nine engines on a 3 x 3 kit: Kick and Snap Kick, Snare, Clap, Snappy Clap and Clack, Hats and Snip Hats, and the Modal Drum (its Tune sets its pitch here). |
 | Sync Osc | Hard sync: a master oscillator at the key's pitch restarts a second one, the slave, at each of its cycles. |
@@ -165,13 +172,13 @@ Click on a heading to open it. All in all there are 215 modules and 45 plugins, 
 | **PhizmOsc** | Synth | A smaller two-oscillator transwave synth with its evolution envelopes, filter, chorus and reverb. Presets carry their wavetables with them. | Transwave Osc, Scanner, Mixer, Voice Filter, Bus Filter, Envelope, Pitch Env, LFOs, Voice Bus, Chorus, Reverb |
 | **Reflex** | Synth | A close remake of a classic 2000s three-oscillator VA synth with its arpeggiator, trance gate, delay and reverb; it loads the original's `.fxb` / `.fxp` banks and has its own randomizer and mutator. | Voice, Effects |
 | **SampleField** | Synth | A field of samples: every held key plays them one after another at random, with random pan, rate and level, a time limit and an echo per voice. | Field |
-| **Slicer** | Synth | The drum slicer: load a loop, it finds the hits and lays one slice on each key from C1 up, with reverse, loop and mono. | Slice Player |
+| **Slicer** | Synth | The drum slicer: load a loop, it finds the hits and lays one slice on each key from C1 up, with reverse, loop and mono. Clicks on the waveform add, play, remove or move slices (Remove for touch screens; only Move moves anything), **Random** plays random slices for as long as it is on (Random Bias favours the short or the long ones), **Show Play** lights every slice that plays, and the engine is **Clean** (stereo, high-quality, the sample's own pitch and tempo) or **Lo-Fi** (its earlier mono, linear sound); **To Piano Roll** writes the slices into a Piano Roll that plays it (the first 48 from C2, each as long as it plays). **Keys** switches between Slices on Keys and **One Slice, Chromatic**: the slice you tap in the waveform on every key around Root, pitched by Resample (faster and higher, the tape kind) or Keep Length (its length kept). Patches saved before the Engine switch open in Lo-Fi, as they sounded. | Slice Player |
 | **Soundscape Ecology** | Synth | The procedural nature synth: three slots of Biophony, Geophony and Anthrophony models with weather, time of day and stereo placement. | Slot, Field, Gate, Climate, Habitat, Output |
-| **Tabla** | Synth | A physically modelled tabla: the bols sit on the keys from C3 up, and the two drums can be clicked or dragged (Slide Mode bends the pitch like a palm on the skin). | Bayan, Dayan, Output |
+| **Tabla** | Synth | A physically modelled tabla: the bols sit on the keys from C3 up, and the two drums can be clicked or dragged (Slide Mode bends the pitch like a palm on the skin). Resynthesized switches to strokes of a real tabla (the Tabla Kit's models), which still bend live; muted strokes choke what still rings, a tap picks among five dayan strokes by where it lands, and Sympathetic and Bass Coupling ring the modelled skins along. | Bayan, Dayan, Output |
 | **Tidebreeze** | Synth | A 2000s ROMpler-style synth whose waves are all generated, not recorded: 35 factory waves (airy voices, flutes, strings, bells, organs, surf, whale song ...), 39 presets, two layers, an arpeggiator and 17 effects. **ROLL** rolls new presets by category, **ROLL WAVE** new waves, and **LOAD FILE** turns your own audio into a wave. | Wave, Envelope, LFO, Filter, Amp, Arp, Insert FX, Send FX, Output |
 | **VirtualDX7** | Synth | The six-operator FM synth with two engines: its native engine, and the bit-accurate VDX7 emulation once you load your own DX7 firmware ROM. Loads any DX7 `.syx` bank. The native engine plays MPE (per-note bend and pressure). | Operator, Envelope, Pitch EG, LFO, Function, Chord |
-| **Vita FX** | Effect | Vita's effects rack on its own: Audio In through its chorus, compressor, delay, distortion, EQ, filter, flanger, phaser and reverb in any order, with only Vita's effects page on the card. | *GUI only* (the patch version of Vita has every effect as a module) |
-| **Vita** | Synth | Adapted from the Vital synthesizer by Matt Tytel, under the GNU GPL v3 (`Source/PluginSources/vita/VITAL_LICENSE`). Its bundled libraries (kissfft, concurrentqueue and others) carry their own licences. Vital's name, logo and everything online are removed. The card draws with `juce::Graphics` instead of OpenGL. | Voice, Osc, Sampler, Filter, Amp, Env, LFO, Random, Macros, Mod, Mono Voice, Mono Env, Mono LFO, Mono Random, Chorus, Compressor, Delay, Distortion, EQ, Effects Filter, Flanger, Phaser, Reverb, Output |
+| **Vita FX** | Effect | Vita's effects rack on its own: Audio In through its chorus, compressor, delay, distortion, EQ, filter, flanger, phaser and reverb in any order, with only Vita's effects page on the card. Adding it asks for the original or **Vita FX Enhanced** (every effect up to three times, each copy anywhere in the chain: the three dots on its row). | *GUI only* (the patch version of Vita has every effect as a module) |
+| **Vita** | Synth | Adapted from the Vital synthesizer by Matt Tytel, under the GNU GPL v3 (`Source/Plugins/Vita/Code/VITAL_LICENSE`). Its bundled libraries (kissfft, concurrentqueue and others) carry their own licences. Vital's name, logo and everything online are removed. The card draws with `juce::Graphics` instead of OpenGL. Adding it asks for the original or **Enhanced Vita**: up to 12 oscillators (FM / RM within each group of three), 3 samplers and 15 filters, each in a list of its own that scrolls by dragging (a scroll bar beside the oscillators and samplers, below the filters, and beside the oscillators on the Advanced page) with + / - at its end; every filter has toggles for all 12 oscillators and the 3 samplers and takes the filter before it; a Drawn filter model (a curve drawn in Vita's line editor, moved by Cutoff, its depth on Resonance); every effect up to three times; everything in the mod matrix. It opens regular Vita patches as they sound. Each oscillator's wavetable menu has Copy settings from the last edited oscillator (in both). | Voice, Osc, Sampler, Filter, Amp, Env, LFO, Random, Macros, Mod, Mono Voice, Mono Env, Mono LFO, Mono Random, Chorus, Compressor, Delay, Distortion, EQ, Effects Filter, Flanger, Phaser, Reverb, Output |
 | **NoteAdder** | MIDI | Adds notes around the ones you play - manual, scale and custom modes, animation, humanize and decay. | Note Filter, Chord, Transpose, Manual Chord, Scale Chord, Per Note Chord |
 | **83ChorusVerb** | Effect | VirtualDX7's effects as a rack: Chorus, Delay, Phaser and Reverb (with Freeze), each with its own switch. | Chorus, Delay, Phaser, Reverb |
 | **AlphaBetaFX** | Effect | AlphaBeta's drive, liquid filter and chorus as an effect, in both models (Native and Original). | Filter, Chorus |
@@ -196,7 +203,7 @@ Click on a heading to open it. All in all there are 215 modules and 45 plugins, 
 </details>
 
 <details>
-<summary><strong>Effects (56)</strong></summary>
+<summary><strong>Effects (57)</strong></summary>
 
 | Module | Description |
 | :--- | :--- |
@@ -226,6 +233,7 @@ Click on a heading to open it. All in all there are 215 modules and 45 plugins, 
 | Granulation | The Granulator's engine as a live effect. |
 | Impulse Response Foundry | Turns a recording or file into an impulse response and convolves with it. |
 | Limiter | Zero-latency peak limiter. |
+| Trance Gate | A step gate in time with the tempo: up to 32 steps on or off (tap or drag on the card), Rate, Attack, Release, Length, Depth and Mix; quick patterns and shifts on the card. Reset In and the host starting put it on step 1; Gate Out carries the gate. |
 | Noise Exciter | Band-passed noise that follows the sound - bright crunch on a sub bass, air on a pad, not distortion: Follow (envelope or waveform), Squash (OTT-like evening out), Freq (1 kHz by default), Width, Track. |
 | Opto Compressor | An optical leveling compressor: smooth, slow to grab, with a release that remembers (after a short peak it lets go quickly, after long hard compression half goes at once and the rest drifts back over seconds). Peak Reduction, Compress (about 3:1) or Limit (about 10:1), Emphasis for the sidechain's highs, Gain through a gentle tube-like stage, Mix, Side In; a needle meter shows the gain reduction. |
 | Phaser | 2-12 stage phaser. |
@@ -249,6 +257,7 @@ Click on a heading to open it. All in all there are 215 modules and 45 plugins, 
 | Vocoder | Classic vocoder. |
 | Wah | Auto, LFO or pedal wah. |
 | Waveshaper | Distortion with selectable curves. |
+| Beat Stretcher | Time and volume bent over a bar: a Time curve says how far behind the sound plays (Half Speed, Tape Stop, Stutter, Repeat Beat, Reverse, Scratch... or Drawn on the card), a Volume curve gates, pumps and fades it, at the patch's tempo over 1/4 bar to 2 bars; it jumps back to the live sound at every cycle, crossfaded. Engage for a lane or a MIDI knob, Start With the Beat or On Engage, Trig In. |
 | Beat Repeat | Catches a slice on the beat and stutters it: every Interval (at the Offset sixteenth) it rolls Chance, then repeats a Grid-long slice for Gate sixteenths, each repeat Decay quieter and Pitch lower. |
 | Multiband Delay | Three bands (Low, Mid, High, split where the X knobs say), each echoing on its own: its own time, feedback and level - a bass that repeats on the beat under highs that scatter. |
 | Modal Body | Plays any sound into a resonating object: up to 24 tuned modes shaped like a bar, a plate, a drum skin, a glass, a tube or a wooden box. |
@@ -293,11 +302,12 @@ Click on a heading to open it. All in all there are 215 modules and 45 plugins, 
 </details>
 
 <details>
-<summary><strong>Spectral (10)</strong></summary>
+<summary><strong>Spectral (11)</strong></summary>
 
 | Module | Description |
 | :--- | :--- |
 | Pitch Shifter | Grain-based pitch shifter, ±2 octaves. |
+| Live Pitch & Formant | The incoming sound at another pitch (±2 octaves, cents) with its formants moved on their own (Keep or Follow Pitch, ±12 st): Rubber Band's live R3 shifter, Quality Live or Fine; its delay (about 55 / 65 ms) is reported, Mix delays the dry sound to match. |
 | Cepstral Morph | Cross-synthesis: the carrier takes on the modulator's spectral envelope. |
 | Spectral Delay | A drawn delay time per FFT bin. |
 | Spectral Enhance | Pushes bins toward a drawn target curve. |
@@ -305,7 +315,7 @@ Click on a heading to open it. All in all there are 215 modules and 45 plugins, 
 | Spectral Freeze | Freezes the sound in place. |
 | Spectral Gate | Per-bin gate against a drawn threshold. |
 | Spectral Morph | Morphs one spectral envelope toward another. |
-| Spectral Pitch Quantizer | Polyphonic FFT pitch mapper modelled on measurements. Moves every partial to the note a 12 x 12 matrix says, with Dry/Wet, Wet Gain and Air. Root and Scale menus stamp the matrix with a scale (Major, Minor, the pentatonics, modes, Blues...). Three engines: **Multi** (the default) moves only the partials it can measure, lets notes from A#3 up carry their harmonics and leaves crowded tops, noise and drums as they are; **Mono** is denser, **Bright** is Multi plus a **Pass Quiet** (partials far under the loudest one stay where they are), **Flicker** (unsteadiness), **Snap** (notes whose pill is on their own row are tuned onto it) and a **MIDI In** whose held notes pass unquantized. |
+| Spectral Pitch Quantizer | Polyphonic FFT pitch mapper modelled on measurements and research papers (Klapuri). Moves every partial to the note a 12 x 12 matrix says, with Dry/Wet, Wet Gain and Air; Root and Scale stamp the matrix with a scale. Tapping a column twice deletes that pitch class (its partials removed, in every engine); tapping it again brings it back. **Fizzle** leaves a deleted pitch class's quiet partials behind, a fine top instead of silence. Engines: **Multi** (the default), **Mono**, **Bright** (with Pass Quiet, Flicker, Snap and a MIDI In whose held notes pass unquantized), and two that find whole notes and move each with its harmonics (up to **Note Limit** at once). **MIDI In** takes the notes held on its MIDI In instead of guessing what polyphonic input it might be, **Measure Notes** learns each note's spectrum (detune, stretch, harmonic levels) from what comes in, many notes at once, into a table kept with the patch until it is pressed again, **Learn Template** takes the template from a held note, **Shape Gain** (off by default) scales each harmonic of every note by the template's level for it, and **Match** sets how a note's harmonics are estimated, using distance measures like Bhattacharyya (the default) or Itakura-Saito. The default matrix sends C to G#, C# D D# to A#, E F F# to C#, G G# A to D# and A# B to F#, based on a track I made in a different plugin of this kind where this setting sounded really smooth. **Klapuri** sums each candidate's harmonics in a whitened spectrum (after A. Klapuri, ISMIR 2006). |
 | Spectral Difference | Two sounds in, their difference out, bin by bin: A - B is what A has more of than B (at A's phase), B - A the other way round, Both Ways wherever they differ (at the louder one's phase). |
 </details>
 
@@ -361,8 +371,8 @@ Click on a heading to open it. All in all there are 215 modules and 45 plugins, 
 | Note Random | A random value per note or per key. |
 | Panning | Stereo balance. |
 | Periodogram | x = frequency, y = amplitude. Up to three sounds over each other (Cyan, Pink, Yellow), or with Delta Yellow becomes Cyan minus Pink; Graph or Bars, Reassign for every partial at its true frequency, Speed from Very Fast to Slow, a faint slow Envelope (or Hold). The init patch has one listening to the output. |
-| MPE Piano Roll | A looping roll of MPE notes drawn as lines in any direction (On Notes or Between Notes, a Slope for straight sweeps, A4 420 - 460 Hz), bent with Curve, joined with Join (line or spline), moved with Move, each with its own Pressure or Slide drawn in green; its MPE Out connects only to modules and plugins that play MPE (listed in its description; the plugins are Vita, Massif, VirtualDX7's native engine, AlphaBeta, Aqua Vibrio, AM-20, AliasSynth, Aquanova, Phizmo, Reflex, Additive Keys, FM12 and Tidebreeze). |
-| Piano Roll | Resizable looping note sequencer, up to 256 bars, with MIDI file import/export and Rec for what you play. |
+| MPE Piano Roll | A looping roll of MPE notes drawn as lines in any direction (On Notes or Between Notes, a Slope for straight sweeps, A4 420 - 460 Hz), bent with Curve, joined with Join (line or spline), moved with Move, copied with Copy, each with its own Pressure or Slide drawn in green, with a loop interval drawn on the ruler and a Scale Lock (the level stretches of the notes go to the scale, the slides between keep their shape); its MPE Out connects only to modules and plugins that play MPE (listed in its description; the plugins are Vita, Massif, VirtualDX7's native engine, AlphaBeta, Aqua Vibrio, AM-20, AliasSynth, Aquanova, Phizmo, Reflex, Additive Keys, FM12 and Tidebreeze). |
+| Piano Roll | Resizable looping note sequencer, up to 256 bars, with MIDI file import/export, Rec for what you play, copy / paste / duplicate, a loop interval drawn on the ruler and a Scale Lock (a root and a scale every note lands on). |
 | Polyphony Sum | Scales the level to the number of voices reaching it so chords don't get louder. |
 | Quantize | Snaps a pitch signal to a scale. |
 | Random LFO | Smooth, stepped or chaotic random modulation. |
@@ -387,10 +397,11 @@ Click on a heading to open it. All in all there are 215 modules and 45 plugins, 
 | Waveform Viewer | An oscilloscope, no FFT: x = time, y = amplitude (+-1 = full scale). Up to three sounds (Cyan, Pink, Yellow), or with Delta Yellow becomes Cyan minus Pink; Time 0.5 ms to 2 s, Zoom, Trigger (Free, Rising, Falling) at Level holds a periodic wave still, Channel Mid / Left / Right, Freeze, Thru. |
 | CPU / RAM | How much the patch costs. |
 | XY | A pad for two sources: X is how much of A, Y how much of B - bottom left both silent, top right both full, along the bottom only A, up the left only B. |
+| State Morph | One knob from a stored state of the whole patch (Store A) to another (Store B): every knob that differs moves - frequencies in equal ratios, stepped knobs in their steps, choices switching halfway. Cable an LFO or envelope into Morph to travel between the two sounds (the Mutator strip has the same A <-> B as a slider). |
 | Super MIDI | Unison for any synth: each note played as several slightly detuned copies, as the Super oscillator stacks its saws. Only works when MPE is active. |
 | Phase Inverter | The sound upside down: every sample times -1, on both channels. |
 | Random Sweep | Sample and hold where each hold is a sweep: every step picks a new range (From, To) and a new speed, and an LFO sweeps between them at that speed until the next - sometimes slow, sometimes fast. |
-| Audio LFO | An LFO from very slow up to audio rates (20 kHz): on a cutoff or a pitch it makes AM- and FM-like sounds. |
+| Audio LFO | An LFO from very slow up to audio rates (20 kHz): on a cutoff or a pitch it makes AM- and FM-like sounds; Random S&H holds a new random step every cycle. |
 </details>
 
 ---
@@ -412,16 +423,16 @@ Product names mentioned in this README belong to their owners and only say what 
 - **Additive Keys** is loosely inspired by the Kawai K5,
 - **AM-20** (AM simply as acronym for "Aquanode Modular") is modelled after the MS-20, measured from the outside only, one control and one patch cable at a time.
 - **AlphaBeta** is a tribute to LinPlug's Alpha 3.
-- **AudioStretcher** and Fruit DAW (stretching a sample to the song's tempo) use the **Rubber Band Library** by Breakfast Quay (https://breakfastquay.com/rubberband/), under the GNU GPL v2 or (at your option) any later version (`Source/PluginSources/audiostretcher/Rubberband/COPYING`).
+- **AudioStretcher**, Fruit DAW (stretching a sample to the song's tempo), Live Pitch & Formant and Sample Foundry (its Complex modes) use the **Rubber Band Library** by Breakfast Quay (https://breakfastquay.com/rubberband/), under the GNU GPL v2 or (at your option) any later version (`Source/Plugins/AudioStretcher/Code/Rubberband/COPYING`).
 - **Fruit DAW**'s look is inspired by FL Studio's design. FL Studio, my personal favourite DAW, belongs to Image-Line.
 - **SpectralCompress** is inspired by the Spectral Compressor in [nih-plug](https://github.com/robbert-vdh/nih-plug) by Robbert van der Helm (no code taken).
 - **Spectral Pitch Quantizer** follows the sound style of Pitch Quantizer Plugins like Pitchmap.
 - **Tape Echo** is **Tape Echo 2 by Dusk Audio** (https://github.com/dusk-audio/dusk-audio-plugins): its DSP core, unchanged, under the GNU GPL v3 or later (`Source/Modules/Effects/Delays/DuskTapeEcho/NOTICE.md`). Thank you, Dusk Audio!
 - **Spring Tank** is the spring reverb of **ÆLAPSE by smiarx** (https://github.com/smiarx/aelapse, its Springs processor in https://github.com/smiarx/dsp), carried over to scalar C++ under the GNU GPL v3. Thank you, smiarx!
 - **Circulator**'s Engine called "Original" is **Circulate by GullDSP (Anis Dadou)** (https://github.com/GullDSP/Circulate-VST): its effect and all-pass carried over into the module, under the GNU GPL v3. Thank you, GullDSP!
-- **VirtualDX7**'s VDX7 emulation is VDX7 by chiaccona, under the GNU GPL v3. It uses **libsamplerate** by Erik de Castro Lopo (BSD) and the **MTS-ESP** client library by ODDSound, whose licences are in `Source/PluginSources/virtualdx7/Source/External`. Thank you, chiaccona!
+- **VirtualDX7**'s VDX7 emulation is VDX7 by chiaccona, under the GNU GPL v3. It uses **libsamplerate** by Erik de Castro Lopo (BSD) and the **MTS-ESP** client library by ODDSound, whose licences are in `Source/Plugins/VirtualDX7/Code/Source/External`. Thank you, chiaccona!
 - **Vita's Aquanode Soundscapes** are presets by Aquanode; the remakes are crude remakes inspired by the named artists, not copies, and carry no audio of theirs.
-- **Vita** is adapted from the Vital synthesizer by Matt Tytel, under the GNU GPL v3 (`Source/PluginSources/vita/VITAL_LICENSE`). Its bundled libraries (kissfft, concurrentqueue and others) carry their own licences. Vital's name, logo and everything online are removed. The card draws with `juce::Graphics` instead of OpenGL.
+- **Vita** is adapted from the Vital synthesizer by Matt Tytel, under the GNU GPL v3 (`Source/Plugins/Vita/Code/VITAL_LICENSE`). Its bundled libraries (kissfft, concurrentqueue and others) carry their own licences. Vital's name, logo and everything online are removed. The card draws with `juce::Graphics` instead of OpenGL.
 
 ### Licence
 

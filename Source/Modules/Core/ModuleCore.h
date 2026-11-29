@@ -415,6 +415,10 @@ struct ExtraContentParamListener
     // light refresh: only the knob values, cheap enough to call on every
     // mouse-drag event (3-Bell EQ's display moving a bell)
     std::function<void()> paramValuesChangedByContent;
+
+    // (7.0.3) OTHER modules' knobs moved (the State Morph): every card's knobs follow,
+    // with relayout their layouts too (a choice switched)
+    std::function<void (bool relayout)> patchValuesChangedByContent;
 };
 
 struct SocketSpec
@@ -993,7 +997,7 @@ inline bool typeAcceptsMpe (const juce::String& typeId)
 {
     static const juce::StringArray ids { "osc.basic", "osc.drift", "osc.complex", "osc.formant", "osc.pd", "osc.additive",
                                          "osc.unison", "osc.warp", "osc.dualvco", "osc.dualvcoanalog", "osc.pwmosc",
-                                         "osc.chordwavetable", "osc.wavetable", "osc.transwave", "osc.sampler", "osc.multisample",
+                                         "osc.chordwavetable", "osc.wavetable", "osc.wavetablemorph", "osc.transwave", "osc.sampler", "osc.samplefoundry", "osc.multisample",
                                          "osc.granulate", "osc.spectralresynth", "osc.resynthpiano", "osc.piano", "osc.feltpiano",
                                          "osc.midpiano", "osc.hardpiano", "osc.grand", "osc.bowed", "osc.wind", "osc.dxop",
                                          "osc.strings", "osc.cello", "osc.clarinet", "osc.guitaracoustic", "osc.guitarelectric",
@@ -1442,6 +1446,9 @@ public:
     // MIDI (bend, wheels, CCs, sustain, pressure), each at its own sample.
     // It never takes part in the engine's voices. Audio thread.
     virtual bool wantsRawMidi() const { return false; }
+    // (7.2.0) set while a message from the played keys is delivered (a module whose Midi In is empty
+    // and that hears the keys: playedKeysReachRawMidi), clear for one from a cable
+    bool rawMidiFromKeys = false;
     virtual void rawMidiMessage (const juce::MidiMessage& message) { juce::ignoreUnused (message); }
     // what the engine calls: MIDI wakes a sleeping module before it arrives
     // (with a patch tuning, a module that cannot retune itself gets its notes
@@ -1489,7 +1496,7 @@ public:
     // called once per voice with that voice's own signals.
     virtual VoiceMode voiceMode() const { return VoiceMode::Global; }
 
-    // A per-voice modulation source that can just as well run on its own (the
+    // A per-voice modulation source that can equally well run on its own (the
     // LFOs). Run per voice, it only exists while voices sound - so on a knob of
     // a module in the global lane (a 303 playing its own notes, a delay, a
     // reverb) it did nothing between notes and was summed over the voices

@@ -15,7 +15,7 @@
 // rolled shape is stored with the patch.
 //
 // Per voice, so every note gets its own copy of the shape from its start.
-// Outputs: 0 = Mod Out (Min..Max), 1 = Inv Out (Max..Min).
+// Outputs: 0 = Mod Out (Low..High), 1 = Inv Out (High..Low).
 class MultiLFOModule : public aquanode::SynthModule
 {
 public:

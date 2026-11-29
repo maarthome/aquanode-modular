@@ -20,7 +20,7 @@
 //
 // From the sidebar it can come with four effects (Stutter, Reverser, Tape
 // Stop, SR Reduce, Bitcrush, Gater, Delay or Pitch Shift, chosen at random),
-// each lane already on its effect's amount - and with a patch of just one
+// each lane already on its effect's amount - and with a patch of only one
 // sound source and an Audio Out, the four wired in parallel to it.
 // Global. Input: Restart In. Outputs: Lane 1 - 4.
 //==============================================================================
@@ -595,7 +595,7 @@ std::unique_ptr<juce::Component> AutomationLanesModule::createExtraContentCompon
 
 //==============================================================================
 // From the sidebar with four effects (6.7.11): four chosen at random from the
-// pool, each lane on its effect's amount; with a patch of just one sound
+// pool, each lane on its effect's amount; with a patch of only one sound
 // source (and its Poly Sum) and an Audio Out, they are wired in parallel to it
 // - the source into each, each into the Audio Out, the source still going
 // there straight - and each lane opens its effect's level (the effects run

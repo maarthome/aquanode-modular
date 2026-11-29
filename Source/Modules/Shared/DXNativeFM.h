@@ -7,6 +7,6 @@
 // inside its own namespace for its GUI version in Aquanode Modular.)
 #pragma once
 
-#include "../../PluginSources/virtualdx7/Source/NativeFM.h"
+#include "../../Plugins/VirtualDX7/Code/Source/NativeFM.h"
 
 namespace dxnative = vdx7native;

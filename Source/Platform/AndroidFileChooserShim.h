@@ -159,16 +159,19 @@ private:
         URL target;
         File local;
         bool folder { false };
-        Time since;
+        std::shared_ptr<aqp::files::FolderSnapshot> copied;   // (a folder: the copies made of it)
 
         String run() const
         {
             if (folder)
             {
                 const auto tree = AndroidDocument::fromTree (target);
-                if (tree.hasValue())
-                    writeFolder (local, tree, since, 0);
-                return tree.hasValue() ? "folder written back" : "folder: no access";
+                int written = 0, failed = 0;
+                if (tree.hasValue() && copied != nullptr)
+                    writeFolder (local, tree, *copied, 0, written, failed);
+                if (failed > 0)
+                    report (String (failed) + (failed == 1 ? " file" : " files") + " could not be written into the folder.", target);
+                return tree.hasValue() ? "folder written back: " + String (written) + " files" : "folder: no access";
             }
             const auto from = written();
             if (from == File())
@@ -259,9 +262,11 @@ private:
         return "application/octet-stream";
     }
 
-    // files written into the local copy since `since`, into the picked folder
-    // (the folder's contents come from the provider: aqp::android::listChildren)
-    static void writeFolder (const File& local, const AndroidDocument& dir, Time since, int depth)
+    // the files written into the local copy (new, or changed since they were copied
+    // in: aqp::files::FolderSnapshot), into the picked folder (the folder's contents
+    // come from the provider: aqp::android::listChildren)
+    static void writeFolder (const File& local, const AndroidDocument& dir, const aqp::files::FolderSnapshot& copied,
+                             int depth, int& written, int& failed)
     {
         const auto children = aqp::android::listChildren (dir.getUrl());
         for (const auto& f : local.findChildFiles (File::findFilesAndDirectories, false))
@@ -273,24 +278,38 @@ private:
             if (f.isDirectory())
             {
                 if (depth >= 4) continue;
+                // (a folder the plugin made, or one with something new in it)
+                if (! existing.hasValue() && ! hasNewFiles (f, copied))
+                    continue;
                 auto sub = existing.hasValue() ? existing : dir.createChildDirectory (f.getFileName());
                 if (sub.hasValue())
-                    writeFolder (f, sub, since, depth + 1);
+                    writeFolder (f, sub, copied, depth + 1, written, failed);
             }
-            else if (f.getLastModificationTime() > since)
+            else if (copied.isNewOrChanged (f))
             {
                 auto doc = existing.hasValue() ? existing
                                                : dir.createChildDocumentWithTypeAndName (mimeFor (f), f.getFileName());
-                writeDocument (doc, f);
+                if (writeDocument (doc, f).isEmpty()) ++written;
+                else ++failed;
             }
         }
     }
 
-    // the picked folder's files into `dest` (returns how many came across)
-    static int copyFolderIn (const URL& dir, const File& dest, int depth, int64& budget, String& problem)
+    static bool hasNewFiles (const File& dir, const aqp::files::FolderSnapshot& copied)
+    {
+        for (const auto& f : dir.findChildFiles (File::findFiles, true))
+            if (copied.isNewOrChanged (f))
+                return true;
+        return false;
+    }
+
+    // the picked folder's files into `dest` (returns how many came across), each
+    // noted in `copied` (so what a plugin writes afterwards can be told from them)
+    static int copyFolderIn (const URL& dir, const File& dest, int depth, int64& budget, String& problem,
+                             aqp::files::FolderSnapshot& copied)
     {
         dest.createDirectory();
-        int copied = 0;
+        int copiedCount = 0;
         String listProblem;
         const auto children = aqp::android::listChildren (dir, &listProblem);
         if (children.empty() && listProblem.isNotEmpty() && problem.isEmpty())
@@ -303,7 +322,7 @@ private:
             if (child.isFolder)
             {
                 if (depth < 4 && ! name.endsWithIgnoreCase (".vst3") && ! name.endsWithIgnoreCase (".component"))
-                    copied += copyFolderIn (child.url, dest.getChildFile (name), depth + 1, budget, problem);
+                    copiedCount += copyFolderIn (child.url, dest.getChildFile (name), depth + 1, budget, problem, copied);
                 continue;
             }
             if (child.size > budget)
@@ -324,16 +343,19 @@ private:
                 in->readIntoMemoryBlock (mb);
                 budget -= (int64) mb.getSize();
                 if (dest.getChildFile (name).replaceWithData (mb.getData(), mb.getSize()))
-                    ++copied;
+                {
+                    copied.noteCopied (dest.getChildFile (name), mb.getData(), mb.getSize());
+                    ++copiedCount;
+                }
             }
             else if (problem.isEmpty())
             {
                 problem = name + " could not be read";
             }
             if (budget <= 0)
-                return copied;
+                return copiedCount;
         }
-        return copied;
+        return copiedCount;
     }
 
     File localFor (const URL& u, int flags, std::vector<WriteBack>& pending)
@@ -363,11 +385,13 @@ private:
             local.deleteRecursively();
             int64 budget = (int64) 256 * 1024 * 1024;
             String problem;
+            auto copied = std::make_shared<aqp::files::FolderSnapshot>();
             // (an empty folder is fine: a plugin may export into it)
-            if (copyFolderIn (tree.getUrl(), local, 0, budget, problem) == 0 && problem.isNotEmpty())
+            if (copyFolderIn (tree.getUrl(), local, 0, budget, problem, *copied) == 0 && problem.isNotEmpty())
                 report ("The folder could not be read (" + problem + ").", u);
-            // what the plugin writes from now on goes back (not the copies just made)
-            pending.push_back ({ u, local, true, Time::getCurrentTime() });
+            local.createDirectory();
+            // what the plugin writes from now on goes back (not the copies newly made)
+            pending.push_back ({ u, local, true, copied });
             return local;
         }
 
@@ -377,7 +401,7 @@ private:
                                  .getChildFile ("aqp_save").getNonexistentChildFile ("s", {}, false);
             dir.createDirectory();
             const auto local = dir.getChildFile (nameFromUrl (u));
-            pending.push_back ({ u, local, false, {} });
+            pending.push_back ({ u, local, false, nullptr });
             return local;
         }
 

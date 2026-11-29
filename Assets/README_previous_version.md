@@ -267,7 +267,7 @@ Click on the text for the full dropdown list!
 | Effect - Spectral | Spectral Gate | Per-bin gate against a drawn threshold. |
 | Effect - Spectral | Spectral Lock | Filterbank resynthesis retuned by a note matrix or by MIDI. |
 | Effect - Spectral | Spectral Morph | Morphs one spectral envelope toward another. |
-| Effect - Spectral | Spectral Pitch Quantizer | Polyphonic FFT pitch mapper modelled on measurements of Zynaptiq PITCHMAP: moves every partial to the note a 12 × 12 matrix says. |
+| Effect - Spectral | Spectral Pitch Quantizer | Polyphonic FFT pitch mapper modelled on measurements, moves every partial to the note a 12 × 12 matrix says. |
 | Utility | ADSR | Per-voice envelope. |
 | Utility | Always Midi | Holds one note forever so a generator drones. |
 | Utility | Analog EG | RC envelope with delay and hold. |
@@ -379,19 +379,19 @@ Both projects write to the same `JuceLibraryCode/` folder, so before switching b
 | `Source/Modules` | Every module, in folders named like the sidebar. `Core` has the base classes and the module list (`ModuleRegistry.cpp`), `Shared` the shared DSP. |
 | `Source/Plugins` | The built-in plugins' card wrappers and patch versions, the plugin catalogue and the VST3 host. |
 | `Source/PluginSources` | The plugins' own sources, with the small changes needed to run inside Aquanode Modular. |
-| `Source/Presets` | Random Preset and Add Effect: the engines, genre recipes, DX7 voice generator and hand-made presets. |
+| `Source/Engine/Presets` | Random Preset and Add Effect: the engines, genre recipes, DX7 voice generator and hand-made presets. |
 | `Source/Platform` | Android only: the system file picker and document folders. |
 
 ### Vita
 
-Vita is a copy of the GPL Vital sources (the `measured-1.5.5` branch) in `Source/PluginSources/vita/Source`, compiled as one unity build by `Source/Plugins/Vita/PluginVita.cpp`. Vital's name, logo and everything online are removed. The card draws with `juce::Graphics` instead of OpenGL, so it's sharp at any zoom. Its patch version (`PluginVitaPatch.h`) runs Vital's own modules per Aquanode voice in 32-sample blocks and matches the card within about 0.5 dB on the init preset; it has no 2x oversampling and no tuning files.
+Vita is a copy of the GPL Vital sources (the `measured-1.5.5` branch) in `Source/Plugins/Vita/Code/Source`, compiled as one unity build by `Source/Plugins/Vita/PluginVita.cpp`. Vital's name, logo and everything online are removed. The card draws with `juce::Graphics` instead of OpenGL, so it's sharp at any zoom. Its patch version (`PluginVitaPatch.h`) runs Vital's own modules per Aquanode voice in 32-sample blocks and matches the card within about 0.5 dB on the init preset; it has no 2x oversampling and no tuning files.
 
 ---
 
 ## Credits
 
-- **Vita** is adapted from the Vital synthesizer by Matt Tytel, under the GNU GPL v3 (`Source/PluginSources/vita/VITAL_LICENSE`). Its bundled libraries (kissfft, concurrentqueue and others) carry their own licences.
-- **VirtualDX7**'s VDX7 emulation is VDX7 by chiaccona, under the GNU GPL v3. It uses **libsamplerate** by Erik de Castro Lopo (BSD) and the **MTS-ESP** client library by ODDSound, whose licences are in `Source/PluginSources/virtualdx7/Source/External`.
+- **Vita** is adapted from the Vital synthesizer by Matt Tytel, under the GNU GPL v3 (`Source/Plugins/Vita/Code/VITAL_LICENSE`). Its bundled libraries (kissfft, concurrentqueue and others) carry their own licences.
+- **VirtualDX7**'s VDX7 emulation is VDX7 by chiaccona, under the GNU GPL v3. It uses **libsamplerate** by Erik de Castro Lopo (BSD) and the **MTS-ESP** client library by ODDSound, whose licences are in `Source/Plugins/VirtualDX7/Code/Source/External`.
 - **AlphaBeta** is a tribute to LinPlug's Alpha 3.
 
 ---

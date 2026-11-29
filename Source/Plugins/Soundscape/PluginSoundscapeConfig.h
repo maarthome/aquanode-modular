@@ -16,4 +16,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins (patch-version files live there too):
 //     #include AQP_SOUNDSCAPE_SRC(PluginProcessor.h)
- #define AQP_SOUNDSCAPE_SRC(file) AQP_STRINGIFY(../../PluginSources/soundscape/file)
+ #define AQP_SOUNDSCAPE_SRC(file) AQP_STRINGIFY(../../Plugins/Soundscape/Code/file)

@@ -1,17 +1,32 @@
 // Massif, compiled into Aquanode Modular: the plugin's sources (in
-// Source/PluginSources/aquamassif - the DSP engine is header-only in massif/)
+// Source/Plugins/AquaMassif/Code - the DSP engine is header-only in massif/)
 // inside namespace aqp_aquamassif (see PluginPrelude.h), and its GUI module.
 #include "PluginAquaMassifConfig.h"
 
 namespace aqp_aquamassif
 {
-    #include "../../PluginSources/aquamassif/PluginProcessor.cpp"
-    #include "../../PluginSources/aquamassif/PluginEditor.cpp"
+    #include "Code/PluginProcessor.cpp"
+    #include "Code/PluginEditor.cpp"
 }
 
 #include "../Host/PluginCatalog.h"
 
 AQP_DEFINE_PLUGIN (AquaMassifGuiModule, "aquamassif", aqp_aquamassif)
+
+// (7.0.3) a table sent here (the Wavetable Morph's Send to): oscillator 1's table for this sound
+namespace
+{
+    const bool massifTablesTaken = aquanode::plugins::registerTableReceiver ("aquamassif", "oscillator 1",
+        [] (juce::AudioProcessor& p, const std::vector<float>& frames, const juce::String& name) -> juce::String
+    {
+        auto* m = dynamic_cast<aqp_aquamassif::AquaMassifProcessor*> (&p);
+        if (m == nullptr) return "it is not Massif";
+        juce::String error;
+        // (a name of its own: one like an original table's would take that table's place instead)
+        const auto file = "Aquanode " + juce::File::createLegalFileName (name.isNotEmpty() ? name : juce::String ("Morph")) + ".wav";
+        return m->loadOscTable (0, aquanode::plugins::tableAsWav (frames), file, error) >= 0 ? juce::String() : error;
+    });
+}
 
 // the patch generator, for the Random Plugin Preset module: every sound type
 // (Anything, then Super Random) and every genre; saved as a .massif preset

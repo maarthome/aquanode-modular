@@ -421,7 +421,7 @@ namespace
             refresh();
             startTimerHz (4);
 
-            // a module just taken from the sidebar plays at once
+            // a module newly taken from the sidebar plays at once
             if (! m.isConfigured())
             {
                 juce::Component::SafePointer<RandomPresetPanel> safe (this);

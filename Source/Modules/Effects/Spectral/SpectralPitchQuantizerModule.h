@@ -60,6 +60,31 @@
 //              the mids and up (level-independent), so even a soft pad gets a
 //              top to fold. Only the wet path: Dry/Wet's dry stays as it was.
 //
+// (7.1.5) Two more engines, Poly and Klapuri, find the notes themselves - every
+// note sounding, with its harmonics - and move each note whole, by the interval
+// the matrix gives its own pitch class. Both run on engine B's partials, gates and
+// resynthesis; only who a partial belongs to differs (assignNotes):
+//   Poly     a template of harmonic weights tried on every semitone of the
+//            note range (on the frame's partials, their level divided by the
+//            frame's loudest, compressed); the best match is a note, its
+//            harmonics' predicted share comes off, and again - until what is
+//            left is under an eighth of the frame, Note Limit, or nothing
+//            matches. Templates: Saw, Square, Triangle, Random (per Seed),
+//            Single Cycle (one cycle of a loaded waveform) and Learn (taken from
+//            a held note of the input). A fast, scale-locked detector with a
+//            colour of its own. (7.1.6) A tone with a weak fundamental is no longer
+//            heard an octave up, nor its strong upper partials as notes of their own.
+//            (7.1.7) It moves a partial as it is - its own stretch of the spectrum,
+//            shifted, its bins turned on from hop to hop - not as a sine made in its
+//            place; a note's vibrato stays whole (Intonation sets its steady detune);
+//            a partial two notes share goes to both, its power split by their claims.
+//   Klapuri  A. Klapuri's harmonic-sum salience (ISMIR 2006): the spectrum
+//            whitened in 30 critical bands, every candidate fundamental scored
+//            by the weighted sum of its first 20 harmonics, the best one's
+//            partials partly cancelled, and again while the normalised
+//            salience sum still rises (or Note Limit). It finds a note whose
+//            fundamental is missing, and copes with dark and bright sounds alike.
+//
 // Global effect. Input: 0 = Audio In. Output: 0 = Audio Out.
 class SpectralPitchQuantizerModule : public aquanode::SynthModule
 {
@@ -70,11 +95,52 @@ public:
         pMap0,                 // map0 .. map11: output pitch class per input pitch class
         pTopFold = pMap0 + 12,
         pMix, pWetGain, pAir, pRoot, pScale,
-        pEngine,               // 0 = Mono (engine A, the module up to 6.0), 1 = Multi (engine B, 6.1), 2 = Bright (6.2: Multi + the four below)
+        pEngine,               // 0 = Mono (engine A, the module up to 6.0), 1 = Multi (engine B, 6.1), 2 = Bright (6.2: Multi + the four below),
+                               // (7.1.5) 3 = Poly, 4 = Klapuri (both with the four below too)
         pQuiet,                // Pass Quiet (6.2): 0 = off, both engines exactly as before
         pFlicker,              // Flicker (6.2): 0 = off, both engines exactly as before
-        pSnap                  // Snap (6.2): a note whose pill is on its own row is tuned onto it; Off = as before
+        pSnap,                 // Snap (6.2): a note whose pill is on its own row is tuned onto it; Off = as before
+        pMaxNotes,             // (7.1.5) Poly, Klapuri: at most this many notes at once (1 .. 8)
+        pHarmonics,            // (7.1.5) Poly: harmonics in a template (1 .. 32)
+        pTemplate,             // (7.1.5) Poly: Saw, Square, Triangle, Random, Single Cycle, Learn
+        pSeed,                 // (7.1.5) Poly: the Random template's seed
+        pRoll, pLoadCycle, pLearn,  // (7.1.5) Poly's buttons
+        pNoteSource,           // (7.1.7) Poly: 0 = the notes it detects, 1 = the notes held on MIDI In
+        pMeasure,              // (7.1.7) Poly: Measure (button): the held notes' spectra into the note table
+        pDel0,                 // (7.1.7) del0 .. del11: a pitch class deleted (its partials removed), every engine
+        pShapeGain = pDel0 + 12, // (7.2.0) Poly: the template's shape as a level for each harmonic of a note
+        pMatch,                // (7.2.1) Poly: how a note's harmonics are compared with the template (Cosine, L1,
+                               // Bhattacharyya, Itakura-Saito)
+        pFizzle                // (7.2.1) every engine: a deleted pitch class's quiet partials stay (0 = all removed)
     };
+
+    // (7.1.7) the note table Measure builds: per MIDI note its partials' levels (the loudest at 1), its
+    // detune (cents) and its stretch (partial h at h f0 sqrt (1 + stretch h^2)); a note not measured
+    // borrows from the nearest measured one within an octave
+    static constexpr int kTableNotes = 128;
+    int measureState() const { return measuring.load (std::memory_order_relaxed) ? 1 : 0; }
+    int measuredNow() const { return measuredCount.load (std::memory_order_relaxed); }   // notes heard so far while measuring
+    int tableSize() const { return tableCount.load (std::memory_order_relaxed); }
+    bool isDeleted (int pc) const { return getParameter ("del" + juce::String (pc)) > 0.5f; }
+
+    // (7.1.5) Poly's templates
+    enum Template { tSaw = 0, tSquare, tTriangle, tRandom, tCycle, tLearn };
+    static constexpr int kTemplHarm = 32;
+    static constexpr int kMaxVoices = 8;
+    // a template's weights (harmonic 1 at [0]), the loudest at 1, for the card's view (message thread)
+    std::array<float, kTemplHarm> templateView() const;
+    int templateHarmonics() const;
+    // Learn's state: 0 idle, 1 listening, 2 learned, 3 no steady note, 4 too quiet
+    int learnState() const { return learnStatus.load (std::memory_order_relaxed); }
+    // the notes heard in the latest frame (Poly, Klapuri): their pitch (MIDI, fractional)
+    int heardNotes (std::array<float, kMaxVoices>& out) const;
+    void uiButtonClicked (const juce::String& paramId) override;
+    juce::String saveCustomState() const override;
+    void loadCustomState (const juce::String& state) override;
+    // (tests) a template from an array of weights, as Single Cycle or Learn would leave it
+    void setCycleWeights (const std::array<float, kTemplHarm>& w);
+    void learnNow() { learnRequest.store (true); }
+    static std::array<float, kTemplHarm> cycleWeightsFrom (const float* samples, int n);
 
     // Root and Scale: picking a scale stamps the map (every note heard goes to
     // the nearest note of the scale on Root); editing the map by hand turns
@@ -106,24 +172,31 @@ public:
     void processSample (const aquanode::StereoFrame* inputs, aquanode::StereoFrame* outputs) override;
     int latencySamples() const override { return kN; }
 
-    // Midi In (6.2, heard in Bright only): the notes held on what is patched there are let free -
-    // their pitch classes pass as if their columns held no pill. Nothing
-    // patched, nothing changes (the played keys never reach an effect).
+    // Midi In (6.2): in Bright the notes held on what is patched there are let free - their pitch
+    // classes pass as if their columns held no pill (the played keys do not do that). In Poly with
+    // Notes MIDI In (7.1.7) the held notes are the notes: from the cable, or (7.2.0) with nothing
+    // patched, the played keys.
     bool wantsRawMidi() const override { return true; }
+    bool playedKeysReachRawMidi (const aquanode::ModuleDescriptor&) const override { return true; }
     void rawMidiMessage (const juce::MidiMessage& m) override
     {
+        auto& notes = rawMidiFromKeys ? keyNotes : heldNotes;
         if (m.isNoteOn())
-            heldNotes[(size_t) juce::jlimit (0, 127, m.getNoteNumber())] = 1;
+            notes[(size_t) juce::jlimit (0, 127, m.getNoteNumber())] = 1;
         else if (m.isNoteOff())
-            heldNotes[(size_t) juce::jlimit (0, 127, m.getNoteNumber())] = 0;
+            notes[(size_t) juce::jlimit (0, 127, m.getNoteNumber())] = 0;
         else if (m.isAllNotesOff() || m.isAllSoundOff())
+        {
             heldNotes.fill (0);
+            keyNotes.fill (0);
+        }
     }
-    void midiAllNotesOff() override { heldNotes.fill (0); }
+    void midiAllNotesOff() override { heldNotes.fill (0); keyNotes.fill (0); }
 
     std::unique_ptr<juce::Component> createExtraContentComponent() override;
     int preferredModuleWidth() const override { return 300; }
-    int extraContentHeight() const override { return 214; }
+    // (7.1.5) Poly and Klapuri: a strip under the matrix with the template and the notes heard
+    int extraContentHeight() const override { return getParameter ("engine") > 2.5f ? 270 : 214; }
 
     // semitones pitch class pc moves to reach outPc: the nearest way, -6 .. +5
     static int offsetFor (int pc, int outPc) noexcept
@@ -185,6 +258,14 @@ private:
         int absorber = -1;             // the stronger partial it is one lump with
         int rootNote = -1, rootK = 0;  // the note it is a harmonic of, and which one
         int hold = 0;                  // frames it still waits for that note to come back
+        // (7.1.7) Poly: moved as its own stretch of the spectrum, and the turn of its bins
+        bool lobe = false;
+        float rot = 0, rotB = 0;
+        int lobeBins = 0, lobeBinsB = 0;   // ... the whole bins it is moved by (and its second part, see mixB)
+        int rootNote2 = -1;            // (7.1.7) Poly: the second note it belongs to (its share in mixB)
+        bool deleted = false;          // (7.1.7) its pitch class is deleted: it is removed
+        float shapeGain = 1.0f;        // (7.2.0) Shape Gain: its level, by the template, as its note's harmonic
+        float keep = 0.0f;             // (7.2.1) Fizzle: what of a deleted partial stays (0 = removed)
     };
 
     // one frame's knobs, as both engines read them
@@ -205,7 +286,69 @@ private:
     void assignShiftsA (const Controls&);
     void assignShiftsB (const Controls&);
     int engineNow = -1;
+
+    //== (7.1.5) Poly and Klapuri ==============================================
+    struct Note
+    {
+        float f0 = 0;                  // Hz
+        float midi = 0;
+        int note = 0;                  // its semitone (with hysteresis)
+        float target = 0, cur = 0;     // where it goes; where it is on the way there (Glide)
+        float strength = 0;
+        std::array<float, 33> share {};   // Poly: the predicted level of harmonic h (1 ..), to give shared partials to
+        float stretch = 0;             // (7.1.7) Poly from MIDI In: its partials' stretch, from the note table
+    };
+    void preparePeaksB (const Controls&);     // engine B's step 1, as assignShiftsB does it
+    void detectPoly (const Controls&);
+    void notesFromMidi (const Controls&);     // (7.1.7) Poly: the notes held on MIDI In, their partials found
+    void measureFrame();                      // (7.1.7) Measure: one frame of every held note's spectrum
+    void buildTable();                        // (7.1.7) ... and the table, when Measure stops
+    int profileFor (int note) const;          // the table's note for this note (-1: none within an octave)
+    void templateWeightsFor (int note, float* w) const;   // the weights a note is tried with (the table's, or the template)
+    void detectKlapuri (const Controls&);
+    void finishNotes (const Controls&);       // each note's pitch, target and glide
+    void assignNotes (const Controls&);       // partials to notes, then B's gates and glide
+    float harmTolCents (int h, float warp) const;
+    int nearestPeak (float hz, float tolCents) const;
+    void updateTemplate();
+    void updateWhitening();
+    void learnFrame();
+    std::array<Note, kMaxVoices> notes {}, prevNotes {};
+    int numNotes = 0, numPrevNotes = 0;
+    std::array<float, kMaxPeaks> peakHz {}, peakW {}, peakRes {}, peakYD {};
+    std::array<float, kMaxPeaks> ownerShare {};
+    std::array<int, kMaxPeaks> owner {}, ownerK {};
+    std::array<int, kMaxPeaks> owner2 {};         // (7.1.7) Poly: the second note a partial belongs to
+    std::array<float, kMaxPeaks> owner2Share {};
+    std::array<int8_t, 128> noteHold {};
+    std::array<float, kTemplHarm> tmpl {};    // the current template (sum 1 over the harmonics in use)
+    int tmplHarm = 10, tmplKind = -1, tmplSeed = -1, tmplVersion = -1;
+    std::array<std::atomic<float>, kTemplHarm> cycleW {}, learnedW {};
+    std::atomic<int> weightsVersion { 0 };
+    std::vector<float> gammaK;                // Klapuri: the whitening per bin
+    std::array<double, 32> bandCentre {};
+    // Learn
+    std::atomic<bool> learnRequest { false };
+    std::atomic<int> learnStatus { 0 };
+    int learnFramesLeft = 0, learnFramesDone = 0, learnQuiet = 0;
+    float learnRef = 0, learnLo = 0, learnHi = 0;
+    std::array<double, kTemplHarm> learnAcc {};
+    // the card
+    std::array<std::atomic<float>, kMaxVoices> heard {};
+    std::atomic<int> heardCount { 0 };
+    std::shared_ptr<juce::FileChooser> chooser;
     std::array<uint8_t, 128> heldNotes {};     // Midi In: audio thread only
+    std::array<uint8_t, 128> keyNotes {};      // (7.2.0) the played keys, with Midi In empty
+    // (7.1.7) the note table (written on the audio thread when Measure stops, or by a patch loading) and
+    // Measure's sums (audio thread only)
+    struct Profile { std::atomic<float> valid { 0 }, detune { 0 }, stretch { 0 }; std::array<std::atomic<float>, kTemplHarm> level {}; };
+    std::array<Profile, kTableNotes> table;
+    std::array<std::array<float, kTemplHarm>, kTableNotes> candW {};   // Poly's weights per note this frame (from the table)
+    std::atomic<int> tableCount { 0 }, measuredCount { 0 };
+    std::atomic<bool> measuring { false };
+    std::atomic<int> measureRequest { 0 };    // 1 start, 2 stop (from the button)
+    struct MeasureSum { int frames = 0; double detune = 0, detuneN = 0, sxy = 0, sxx = 0; std::array<double, kTemplHarm> level {}; std::array<int, kTemplHarm> count {}; };
+    std::array<MeasureSum, kTableNotes> measureSums;
     float quietRef = 0.0f;                     // Pass Quiet: the loudest partial, held and slowly let go
     juce::Random flickerRandom { 0x5eed };     // Flicker: the same flicker on every render
 
@@ -237,6 +380,10 @@ private:
     std::vector<float> midMag, midPhase, prevMidPhase;
     std::vector<float> chPhase[2];
     std::vector<uint8_t> claimed;
+    bool polyLobe = false;                        // (7.1.7) this frame is Poly's (its partials move as they are)
+    std::vector<uint8_t> lobeTaken;               // (7.1.7) Poly: a bin already moved this frame
+    std::vector<std::complex<float>> movedSpec;   // (7.1.7) Poly: the moved partials, before they join the rest
+    std::vector<float> movedPow;
     std::array<float, 2 * 32 + 1> medianScratch {};
     std::array<float, kGrid> gridW {}, gridS {}, gridSmooth {};
     std::array<float, 2 * 18 + 1> gridKernel {};   // +-3 widths of 6 cells

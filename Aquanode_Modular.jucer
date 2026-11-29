@@ -2,7 +2,7 @@
 
 <JUCERPROJECT id="GZWYPf" name="Aquanode Modular" projectType="audioplug" useAppConfig="0"
               pluginName="Aquanode Modular" pluginManufacturerCode="Aqnd" pluginCode="Aqmo"
-              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" version="7.0.0"
+              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" version="7.2.1"
               companyName="aquanodemusic" companyCopyright="none" companyEmail="node.aqua@gmail.com"
               pluginFormats="buildStandalone,buildVST3" pluginCharacteristicsValue="pluginIsSynth,pluginProducesMidiOut,pluginWantsMidiIn">
   <MAINGROUP id="m2RO6u" name="Aquanode Modular">
@@ -29,6 +29,7 @@
     </GROUP>
     <GROUP id="{CBD3A013-AB82-1578-6BB0-7E41E1DCD7B6}" name="Engine">
       <FILE id="9e549e" name="Mutation.h" compile="0" resource="0" file="Source/Engine/Mutation.h"/>
+      <FILE id="aq703s1" name="StateMorph.h" compile="0" resource="0" file="Source/Engine/StateMorph.h"/>
       <FILE id="aqRND1" name="PatchRender.cpp" compile="1" resource="0" file="Source/Engine/PatchRender.cpp"/>
       <FILE id="aqRND2" name="PatchRender.h" compile="0" resource="0" file="Source/Engine/PatchRender.h"/>
       <FILE id="aqPS1c" name="PatchStateFiles.cpp" compile="1" resource="0" file="Source/Engine/PatchStateFiles.cpp"/>
@@ -63,6 +64,7 @@
           <FILE id="aqc69dd8" name="StutterModule.cpp" compile="1" resource="0" file="Source/Modules/Effects/Glitch/StutterModule.cpp"/>
           <FILE id="aqa84168" name="ReverserModule.cpp" compile="1" resource="0" file="Source/Modules/Effects/Glitch/ReverserModule.cpp"/>
           <FILE id="aq185ed3" name="TapeStopModule.cpp" compile="1" resource="0" file="Source/Modules/Effects/Glitch/TapeStopModule.cpp"/>
+          <FILE id="aq704b1" name="BeatStretcherModule.cpp" compile="1" resource="0" file="Source/Modules/Effects/Glitch/BeatStretcherModule.cpp"/>
           <FILE id="aq00089f" name="MultibandDelayModule.cpp" compile="1" resource="0" file="Source/Modules/Effects/Delays/MultibandDelayModule.cpp"/>
           <FILE id="df2b6f" name="CrossDelayModule.h" compile="0" resource="0" file="Source/Modules/Effects/Delays/CrossDelayModule.h"/>
           <FILE id="FIgH2V" name="DelayModule.cpp" compile="1" resource="0" file="Source/Modules/Effects/Delays/DelayModule.cpp"/>
@@ -136,6 +138,7 @@
         <GROUP id="{D9810040-1D69-1D18-45F9-5CECED4BED72}" name="Pitch">
           <FILE id="aqPS2c" name="PitchShifterModule.cpp" compile="1" resource="0" file="Source/Modules/Effects/Pitch/PitchShifterModule.cpp"/>
           <FILE id="aqPS2h" name="PitchShifterModule.h" compile="0" resource="0" file="Source/Modules/Effects/Pitch/PitchShifterModule.h"/>
+          <FILE id="aq704l1" name="LivePitchFormantModule.cpp" compile="1" resource="0" file="Source/Modules/Effects/Pitch/LivePitchFormantModule.cpp"/>
         </GROUP>
         <GROUP id="{2B56FFDE-3EBE-A9BE-19CB-95892AD1B1F1}" name="Resonators">
           <FILE id="aqx15c" name="VocoderModule.cpp" compile="1" resource="0" file="Source/Modules/Effects/Resonators/VocoderModule.cpp"/>
@@ -151,6 +154,7 @@
           <FILE id="aq550cd4" name="ConvolverModule.h" compile="0" resource="0" file="Source/Modules/Effects/Reverbs/ConvolverModule.h"/>
           <FILE id="aqe22f9c" name="BandpassModule.cpp" compile="1" resource="0" file="Source/Modules/Filters/Filters/BandpassModule.cpp"/>
           <FILE id="aq0e7c91" name="ClipFoldModule.cpp" compile="1" resource="0" file="Source/Modules/Effects/Dynamics/ClipFoldModule.cpp"/>
+          <FILE id="aqtg7170" name="TranceGateModule.cpp" compile="1" resource="0" file="Source/Modules/Effects/Dynamics/TranceGateModule.cpp"/>
           <FILE id="aqa917d8" name="NotesModules.cpp" compile="1" resource="0" file="Source/Modules/Utilities/Notes/NotesModules.cpp"/>
           <FILE id="aq794560" name="FilterGraph.h" compile="0" resource="0" file="Source/Editor/FilterGraph.h"/>
           <FILE id="tu736V" name="ReverbModule.cpp" compile="1" resource="0" file="Source/Modules/Effects/Reverbs/ReverbModule.cpp"/>
@@ -256,7 +260,12 @@
         <FILE id="7b1d50" name="DriveCore.h" compile="0" resource="0" file="Source/Modules/Shared/DriveCore.h"/>
         <FILE id="9c3774" name="DXDisplays.h" compile="0" resource="0" file="Source/Modules/Shared/DXDisplays.h"/>
         <FILE id="e32e30" name="DXNativeFM.h" compile="0" resource="0" file="Source/Modules/Shared/DXNativeFM.h"/>
+        <FILE id="aq703n1" name="NoteTiming.h" compile="0" resource="0" file="Source/Modules/Shared/NoteTiming.h"/>
+        <FILE id="aq704g1" name="GrainStretch.h" compile="0" resource="0" file="Source/Modules/Shared/GrainStretch.h"/>
         <FILE id="v64s01" name="PhysDrumSynth.h" compile="0" resource="0" file="Source/Modules/Shared/PhysDrumSynth.h"/>
+        <FILE id="aq714r1" name="ResynthDrums.cpp" compile="1" resource="0" file="Source/Modules/Shared/ResynthDrums.cpp"/>
+        <FILE id="aq714r2" name="ResynthDrums.h" compile="0" resource="0" file="Source/Modules/Shared/ResynthDrums.h"/>
+        <FILE id="aq714r3" name="ResynthDrumData.inl" compile="0" resource="0" file="Source/Modules/Shared/ResynthDrumData.inl"/>
         <FILE id="aq67cfee" name="RotaryCabinet.h" compile="0" resource="0" file="Source/Modules/Shared/RotaryCabinet.h"/>
         <FILE id="aqf68974" name="MpeFollow.h" compile="0" resource="0" file="Source/Modules/Shared/MpeFollow.h"/>
         <FILE id="aqe3467c" name="StudioVoicing.h" compile="0" resource="0" file="Source/Modules/Shared/StudioVoicing.h"/>
@@ -378,6 +387,8 @@
           <FILE id="aq2737b6" name="RawDataModule.cpp" compile="1" resource="0" file="Source/Modules/SoundGeneration/SamplesAndGrains/RawDataModule.cpp"/>
           <FILE id="aq9e8c8f" name="RawDataModule.h" compile="0" resource="0" file="Source/Modules/SoundGeneration/SamplesAndGrains/RawDataModule.h"/>
           <FILE id="LH4FRy" name="SamplerModule.h" compile="0" resource="0" file="Source/Modules/SoundGeneration/SamplesAndGrains/SamplerModule.h"/>
+          <FILE id="aq704f1" name="SampleFoundryModule.cpp" compile="1" resource="0" file="Source/Modules/SoundGeneration/SamplesAndGrains/SampleFoundryModule.cpp"/>
+          <FILE id="aq704f2" name="SampleFoundryModule.h" compile="0" resource="0" file="Source/Modules/SoundGeneration/SamplesAndGrains/SampleFoundryModule.h"/>
         </GROUP>
         <GROUP id="{3D0C4BF7-A744-BA26-B03D-FB215CFC201C}" name="Wavetables">
           <FILE id="cbm00c" name="ChordWavetableModule.cpp" compile="1" resource="0" file="Source/Modules/SoundGeneration/Wavetables/ChordWavetableModule.cpp"/>
@@ -386,6 +397,8 @@
           <FILE id="aqt02h" name="TranswaveModule.h" compile="0" resource="0" file="Source/Modules/SoundGeneration/Wavetables/TranswaveModule.h"/>
           <FILE id="aqn07c" name="WavetableModule.cpp" compile="1" resource="0" file="Source/Modules/SoundGeneration/Wavetables/WavetableModule.cpp"/>
           <FILE id="aqn07h" name="WavetableModule.h" compile="0" resource="0" file="Source/Modules/SoundGeneration/Wavetables/WavetableModule.h"/>
+          <FILE id="aq703w1" name="WavetableMorphModule.cpp" compile="1" resource="0" file="Source/Modules/SoundGeneration/Wavetables/WavetableMorphModule.cpp"/>
+          <FILE id="aq703w2" name="WavetableMorphModule.h" compile="0" resource="0" file="Source/Modules/SoundGeneration/Wavetables/WavetableMorphModule.h"/>
         </GROUP>
       </GROUP>
       <GROUP id="{FE3BED94-29DE-943C-09F3-DBD047A3D6CD}" name="Utilities">
@@ -443,6 +456,8 @@
           <FILE id="aqg4h" name="SlewModule.h" compile="0" resource="0" file="Source/Modules/Utilities/Control/SlewModule.h"/>
           <FILE id="aqVc1x" name="VectorModule.cpp" compile="1" resource="0" file="Source/Modules/Utilities/Control/VectorModule.cpp"/>
           <FILE id="aqbf9037" name="XYModule.cpp" compile="1" resource="0" file="Source/Modules/Utilities/Control/XYModule.cpp"/>
+          <FILE id="aq703m1" name="StateMorphModule.cpp" compile="1" resource="0" file="Source/Modules/Utilities/Control/StateMorphModule.cpp"/>
+          <FILE id="aq703m2" name="StateMorphModule.h" compile="0" resource="0" file="Source/Modules/Utilities/Control/StateMorphModule.h"/>
         </GROUP>
         <GROUP id="{FA9A91DE-8717-F269-89D9-FC0A3114D25C}" name="Envelopes">
           <FILE id="cp98ne" name="ADSRModule.cpp" compile="1" resource="0" file="Source/Modules/Utilities/Envelopes/ADSRModule.cpp"/>
@@ -497,6 +512,7 @@
           <FILE id="v64m01" name="MpePianoRollModule.cpp" compile="1" resource="0" file="Source/Modules/Utilities/MIDI/MpePianoRollModule.cpp"/>
           <FILE id="v64m02" name="MpePianoRollModule.h" compile="0" resource="0" file="Source/Modules/Utilities/MIDI/MpePianoRollModule.h"/>
           <FILE id="aqp01h" name="PianoRollModule.h" compile="0" resource="0" file="Source/Modules/Utilities/MIDI/PianoRollModule.h"/>
+          <FILE id="aq703r1" name="RollScales.h" compile="0" resource="0" file="Source/Modules/Utilities/MIDI/RollScales.h"/>
           <FILE id="aqg1c" name="VelocityModule.cpp" compile="1" resource="0" file="Source/Modules/Utilities/MIDI/VelocityModule.cpp"/>
           <FILE id="aqg1h" name="VelocityModule.h" compile="0" resource="0" file="Source/Modules/Utilities/MIDI/VelocityModule.h"/>
         </GROUP>
@@ -604,7 +620,7 @@
         <FILE id="4d8364" name="PluginGrainFreezeConfig.h" compile="0" resource="0" file="Source/Plugins/GrainFreeze/PluginGrainFreezeConfig.h"/>
         <FILE id="aqf6c36c" name="PluginAudioStretcher.cpp" compile="1" resource="0" file="Source/Plugins/AudioStretcher/PluginAudioStretcher.cpp"/>
         <FILE id="aq93ff3b" name="PluginAudioStretcherConfig.h" compile="0" resource="0" file="Source/Plugins/AudioStretcher/PluginAudioStretcherConfig.h"/>
-        <FILE id="aqa2924a" name="RubberBandSingle.cpp" compile="1" resource="0" file="Source/PluginSources/audiostretcher/Rubberband/single/RubberBandSingle.cpp"/>
+        <FILE id="aqa2924a" name="RubberBandSingle.cpp" compile="1" resource="0" file="Source/Plugins/AudioStretcher/Code/Rubberband/single/RubberBandSingle.cpp"/>
       </GROUP>
       <GROUP id="{94DFC9BC-A829-C5E0-3C98-E10A91FEC744}" name="Host">
         <FILE id="extp01" name="ExternalPluginModule.cpp" compile="1" resource="0" file="Source/Plugins/Host/ExternalPluginModule.cpp"/>
@@ -630,9 +646,9 @@
       <GROUP id="{04F170D2-97E3-B103-6862-138667BBD61C}" name="Phizmo">
         <FILE id="162574" name="PhizmoPatch.cpp" compile="1" resource="0" file="Source/Plugins/Phizmo/PhizmoPatch.cpp"/>
         <FILE id="7a9056" name="PluginPhizmo.cpp" compile="1" resource="0" file="Source/Plugins/Phizmo/PluginPhizmo.cpp"/>
-        <FILE id="aq4a2362" name="TranswaveRemakes.cpp" compile="1" resource="0" file="Source/PluginSources/phizmo/TranswaveRemakes.cpp"/>
-        <FILE id="aq36ce4a" name="TranswaveRemakes.h" compile="0" resource="0" file="Source/PluginSources/phizmo/TranswaveRemakes.h"/>
-        <FILE id="aqb039a6" name="TranswaveRemakeData.inl" compile="0" resource="0" file="Source/PluginSources/phizmo/TranswaveRemakeData.inl"/>
+        <FILE id="aq4a2362" name="TranswaveRemakes.cpp" compile="1" resource="0" file="Source/Plugins/Phizmo/Code/TranswaveRemakes.cpp"/>
+        <FILE id="aq36ce4a" name="TranswaveRemakes.h" compile="0" resource="0" file="Source/Plugins/Phizmo/Code/TranswaveRemakes.h"/>
+        <FILE id="aqb039a6" name="TranswaveRemakeData.inl" compile="0" resource="0" file="Source/Plugins/Phizmo/Code/TranswaveRemakeData.inl"/>
         <FILE id="ed740e" name="PluginPhizmoConfig.h" compile="0" resource="0" file="Source/Plugins/Phizmo/PluginPhizmoConfig.h"/>
       </GROUP>
       <GROUP id="{B72ECA3C-083C-07FA-88B1-C22F110BC917}" name="PhizmOsc">
@@ -646,10 +662,10 @@
         <FILE id="19a370" name="PluginPhorestConfig.h" compile="0" resource="0" file="Source/Plugins/Phorest/PluginPhorestConfig.h"/>
         <FILE id="aqd5000d" name="PluginSpringer.cpp" compile="1" resource="0" file="Source/Plugins/Springer/PluginSpringer.cpp"/>
         <FILE id="aq2bca4f" name="PluginSpringerConfig.h" compile="0" resource="0" file="Source/Plugins/Springer/PluginSpringerConfig.h"/>
-        <FILE id="aq647889" name="PluginEditor.h" compile="0" resource="0" file="Source/PluginSources/granulatefx/PluginEditor.h"/>
-        <FILE id="aq77d450" name="PluginProcessor.h" compile="0" resource="0" file="Source/PluginSources/granulatefx/PluginProcessor.h"/>
-        <FILE id="aq3c564b" name="PluginEditor.h" compile="0" resource="0" file="Source/PluginSources/granulate/PluginEditor.h"/>
-        <FILE id="aqddaa41" name="PluginProcessor.h" compile="0" resource="0" file="Source/PluginSources/granulate/PluginProcessor.h"/>
+        <FILE id="aq647889" name="PluginEditor.h" compile="0" resource="0" file="Source/Plugins/GranulateFX/Code/PluginEditor.h"/>
+        <FILE id="aq77d450" name="PluginProcessor.h" compile="0" resource="0" file="Source/Plugins/GranulateFX/Code/PluginProcessor.h"/>
+        <FILE id="aq3c564b" name="PluginEditor.h" compile="0" resource="0" file="Source/Plugins/Granulate/Code/PluginEditor.h"/>
+        <FILE id="aqddaa41" name="PluginProcessor.h" compile="0" resource="0" file="Source/Plugins/Granulate/Code/PluginProcessor.h"/>
         <FILE id="aq6decd8" name="PluginGranulateFXConfig.h" compile="0" resource="0" file="Source/Plugins/GranulateFX/PluginGranulateFXConfig.h"/>
         <FILE id="aq1fb6e4" name="PluginGranulateFX.cpp" compile="1" resource="0" file="Source/Plugins/GranulateFX/PluginGranulateFX.cpp"/>
         <FILE id="aq592fc8" name="PluginGranulateConfig.h" compile="0" resource="0" file="Source/Plugins/Granulate/PluginGranulateConfig.h"/>
@@ -706,6 +722,7 @@
       </GROUP>
       <GROUP id="{B1ACB7E5-3C19-03A6-1F46-B2629D19222D}" name="Vita">
         <FILE id="a1v001" name="PluginVita.cpp" compile="1" resource="0" file="Source/Plugins/Vita/PluginVita.cpp"/>
+        <FILE id="a1v717e" name="PluginVitaEnhanced.cpp" compile="1" resource="0" file="Source/Plugins/Vita/PluginVitaEnhanced.cpp"/>
         <FILE id="a1v002" name="PluginVitaConfig.h" compile="0" resource="0" file="Source/Plugins/Vita/PluginVitaConfig.h"/>
         <FILE id="a1v0h3" name="PluginVitaPatch.h" compile="0" resource="0" file="Source/Plugins/Vita/PluginVitaPatch.h"/>
       </GROUP>
@@ -764,44 +781,44 @@
         <FILE id="aq64a305" name="PluginFruitGUI.cpp" compile="1" resource="0" file="Source/Plugins/FruitGUI/PluginFruitGUI.cpp"/>
       </GROUP>
     </GROUP>
-    <GROUP id="{7E375E4D-8169-9FEB-D4F9-B09213DF7C9C}" name="PluginSources">
+    <GROUP id="{7E375E4D-8169-9FEB-D4F9-B09213DF7C9C}" name="PluginCode">
       <GROUP id="{F1486143-7BFA-8E86-1A4A-652E7083D0B7}" name="phizmo">
-        <FILE id="13e05d" name="Phizmo_Logo.png" compile="0" resource="1" file="Source/PluginSources/phizmo/Phizmo_Logo.png"/>
+        <FILE id="13e05d" name="Phizmo_Logo.png" compile="0" resource="1" file="Source/Plugins/Phizmo/Code/Phizmo_Logo.png"/>
       </GROUP>
       <GROUP id="{ECC36843-E842-6308-A9E8-E3203BB722E4}" name="vita">
-        <FILE id="a1v003" name="VitaBinaryData.cpp" compile="1" resource="0" file="Source/PluginSources/vita/VitaBinaryData.cpp"/>
-        <FILE id="aqb9f526" name="VitaSoundscapesData.cpp" compile="1" resource="0" file="Source/PluginSources/vita/VitaSoundscapesData.cpp"/>
-        <FILE id="a1v004" name="VitaBinaryData.h" compile="0" resource="0" file="Source/PluginSources/vita/VitaBinaryData.h"/>
+        <FILE id="a1v003" name="VitaBinaryData.cpp" compile="1" resource="0" file="Source/Plugins/Vita/Code/VitaBinaryData.cpp"/>
+        <FILE id="aqb9f526" name="VitaSoundscapesData.cpp" compile="1" resource="0" file="Source/Plugins/Vita/Code/VitaSoundscapesData.cpp"/>
+        <FILE id="a1v004" name="VitaBinaryData.h" compile="0" resource="0" file="Source/Plugins/Vita/Code/VitaBinaryData.h"/>
       </GROUP>
     </GROUP>
     <GROUP id="{7A3C2E51-5B1D-4C0E-9F7A-2E5E7A0C0001}" name="Presets">
-      <FILE id="4075ab" name="Acid303.cpp" compile="1" resource="0" file="Source/Presets/Acid303.cpp"/>
-      <FILE id="0bfd37" name="Acid303.h" compile="0" resource="0" file="Source/Presets/Acid303.h"/>
-      <FILE id="f8cfba" name="ChordWavetableGenerator.cpp" compile="1" resource="0" file="Source/Presets/ChordWavetableGenerator.cpp"/>
-      <FILE id="268706" name="ChordWavetableGenerator.h" compile="0" resource="0" file="Source/Presets/ChordWavetableGenerator.h"/>
-      <FILE id="aqCP1d" name="CuratedPresetData.h" compile="0" resource="0" file="Source/Presets/CuratedPresetData.h"/>
-      <FILE id="aqCP1c" name="CuratedPresets.cpp" compile="1" resource="0" file="Source/Presets/CuratedPresets.cpp"/>
-      <FILE id="aqCP1h" name="CuratedPresets.h" compile="0" resource="0" file="Source/Presets/CuratedPresets.h"/>
-      <FILE id="e9f503" name="DX7Generator.cpp" compile="1" resource="0" file="Source/Presets/DX7Generator.cpp"/>
-      <FILE id="c91106" name="DX7Generator.h" compile="0" resource="0" file="Source/Presets/DX7Generator.h"/>
-      <FILE id="ec6595" name="EffectAdders.cpp" compile="1" resource="0" file="Source/Presets/EffectAdders.cpp"/>
-      <FILE id="b7328f" name="EffectAdders.h" compile="0" resource="0" file="Source/Presets/EffectAdders.h"/>
-      <FILE id="x7e1n2" name="ExtraEngines.cpp" compile="1" resource="0" file="Source/Presets/ExtraEngines.cpp"/>
-      <FILE id="x7e1n3" name="ExtraEngines.h" compile="0" resource="0" file="Source/Presets/ExtraEngines.h"/>
-      <FILE id="f3a1c7" name="FMVoices.cpp" compile="1" resource="0" file="Source/Presets/FMVoices.cpp"/>
-      <FILE id="fafba2" name="GenreGenerator.cpp" compile="1" resource="0" file="Source/Presets/GenreGenerator.cpp"/>
-      <FILE id="5f9659" name="GenreGenerator.h" compile="0" resource="0" file="Source/Presets/GenreGenerator.h"/>
-      <FILE id="1fdf13" name="GenreRecipes.cpp" compile="1" resource="0" file="Source/Presets/GenreRecipes.cpp"/>
-      <FILE id="p0l5w1" name="PolSweepPatch.cpp" compile="1" resource="0" file="Source/Presets/PolSweepPatch.cpp"/>
-      <FILE id="p0l5w2" name="PolSweepPatch.h" compile="0" resource="0" file="Source/Presets/PolSweepPatch.h"/>
-      <FILE id="a0e37b" name="PresetCommon.cpp" compile="1" resource="0" file="Source/Presets/PresetCommon.cpp"/>
-      <FILE id="b3c172" name="PresetCommon.h" compile="0" resource="0" file="Source/Presets/PresetCommon.h"/>
-      <FILE id="ea1425" name="PresetGenerators.cpp" compile="1" resource="0" file="Source/Presets/PresetGenerators.cpp"/>
-      <FILE id="1d7759" name="PresetGenerators.h" compile="0" resource="0" file="Source/Presets/PresetGenerators.h"/>
-      <FILE id="87ebcd" name="RandomAmpGrowl.cpp" compile="1" resource="0" file="Source/Presets/RandomAmpGrowl.cpp"/>
-      <FILE id="96de72" name="RandomAmpGrowl.h" compile="0" resource="0" file="Source/Presets/RandomAmpGrowl.h"/>
-      <FILE id="7328d4" name="VaporizationPatch.cpp" compile="1" resource="0" file="Source/Presets/VaporizationPatch.cpp"/>
-      <FILE id="48e55c" name="VaporizationPatch.h" compile="0" resource="0" file="Source/Presets/VaporizationPatch.h"/>
+      <FILE id="4075ab" name="Acid303.cpp" compile="1" resource="0" file="Source/Engine/Presets/Acid303.cpp"/>
+      <FILE id="0bfd37" name="Acid303.h" compile="0" resource="0" file="Source/Engine/Presets/Acid303.h"/>
+      <FILE id="f8cfba" name="ChordWavetableGenerator.cpp" compile="1" resource="0" file="Source/Engine/Presets/ChordWavetableGenerator.cpp"/>
+      <FILE id="268706" name="ChordWavetableGenerator.h" compile="0" resource="0" file="Source/Engine/Presets/ChordWavetableGenerator.h"/>
+      <FILE id="aqCP1d" name="CuratedPresetData.h" compile="0" resource="0" file="Source/Engine/Presets/CuratedPresetData.h"/>
+      <FILE id="aqCP1c" name="CuratedPresets.cpp" compile="1" resource="0" file="Source/Engine/Presets/CuratedPresets.cpp"/>
+      <FILE id="aqCP1h" name="CuratedPresets.h" compile="0" resource="0" file="Source/Engine/Presets/CuratedPresets.h"/>
+      <FILE id="e9f503" name="DX7Generator.cpp" compile="1" resource="0" file="Source/Engine/Presets/DX7Generator.cpp"/>
+      <FILE id="c91106" name="DX7Generator.h" compile="0" resource="0" file="Source/Engine/Presets/DX7Generator.h"/>
+      <FILE id="ec6595" name="EffectAdders.cpp" compile="1" resource="0" file="Source/Engine/Presets/EffectAdders.cpp"/>
+      <FILE id="b7328f" name="EffectAdders.h" compile="0" resource="0" file="Source/Engine/Presets/EffectAdders.h"/>
+      <FILE id="x7e1n2" name="ExtraEngines.cpp" compile="1" resource="0" file="Source/Engine/Presets/ExtraEngines.cpp"/>
+      <FILE id="x7e1n3" name="ExtraEngines.h" compile="0" resource="0" file="Source/Engine/Presets/ExtraEngines.h"/>
+      <FILE id="f3a1c7" name="FMVoices.cpp" compile="1" resource="0" file="Source/Engine/Presets/FMVoices.cpp"/>
+      <FILE id="fafba2" name="GenreGenerator.cpp" compile="1" resource="0" file="Source/Engine/Presets/GenreGenerator.cpp"/>
+      <FILE id="5f9659" name="GenreGenerator.h" compile="0" resource="0" file="Source/Engine/Presets/GenreGenerator.h"/>
+      <FILE id="1fdf13" name="GenreRecipes.cpp" compile="1" resource="0" file="Source/Engine/Presets/GenreRecipes.cpp"/>
+      <FILE id="p0l5w1" name="PolSweepPatch.cpp" compile="1" resource="0" file="Source/Engine/Presets/PolSweepPatch.cpp"/>
+      <FILE id="p0l5w2" name="PolSweepPatch.h" compile="0" resource="0" file="Source/Engine/Presets/PolSweepPatch.h"/>
+      <FILE id="a0e37b" name="PresetCommon.cpp" compile="1" resource="0" file="Source/Engine/Presets/PresetCommon.cpp"/>
+      <FILE id="b3c172" name="PresetCommon.h" compile="0" resource="0" file="Source/Engine/Presets/PresetCommon.h"/>
+      <FILE id="ea1425" name="PresetGenerators.cpp" compile="1" resource="0" file="Source/Engine/Presets/PresetGenerators.cpp"/>
+      <FILE id="1d7759" name="PresetGenerators.h" compile="0" resource="0" file="Source/Engine/Presets/PresetGenerators.h"/>
+      <FILE id="87ebcd" name="RandomAmpGrowl.cpp" compile="1" resource="0" file="Source/Engine/Presets/RandomAmpGrowl.cpp"/>
+      <FILE id="96de72" name="RandomAmpGrowl.h" compile="0" resource="0" file="Source/Engine/Presets/RandomAmpGrowl.h"/>
+      <FILE id="7328d4" name="VaporizationPatch.cpp" compile="1" resource="0" file="Source/Engine/Presets/VaporizationPatch.cpp"/>
+      <FILE id="48e55c" name="VaporizationPatch.h" compile="0" resource="0" file="Source/Engine/Presets/VaporizationPatch.h"/>
     </GROUP>
     <GROUP id="{887A6F90-336F-F23D-95C3-914BBF32EF45}" name="Resources">
       <FILE id="aqIcn1" name="AquanodeModularIcon.png" compile="0" resource="0" file="Source/Resources/AquanodeModularIcon.png"/>
@@ -864,7 +881,7 @@
         <MODULEPATH id="juce_video" path="../../../../Program Files/JUCE/modules"/>
       </MODULEPATHS>
     </VS2026>
-    <ANDROIDSTUDIO targetFolder="Builds/Android" androidReadMediaImagesPermission="0" androidReadMediaVideoPermission="0" androidPushNotifications="0" androidVersionCode="700" bigIcon="aqIcn1" smallIcon="aqIcn1" androidScreenOrientation="unspecified"
+    <ANDROIDSTUDIO targetFolder="Builds/Android" androidReadMediaImagesPermission="0" androidReadMediaVideoPermission="0" androidPushNotifications="0" androidVersionCode="721" bigIcon="aqIcn1" smallIcon="aqIcn1" androidScreenOrientation="unspecified"
                    androidMinimumSDK="23" androidTargetSDK="35" microphonePermissionNeeded="1"
                    androidInternetNeeded="0" androidVibratePermission="0" androidBluetoothScanNeeded="0"
                    androidBluetoothConnectNeeded="0">

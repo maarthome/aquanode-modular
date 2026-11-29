@@ -122,6 +122,7 @@
     X (AquaFilterModule) \
     X (DropletsModule) \
     X (ChordWavetableModule) \
+    X (WavetableMorphModule) \
     X (MultiLFOModule) \
     X (ThreeBandCompModule) \
     X (DXPitchEGModule) \
@@ -133,6 +134,7 @@
     X (ConvolverModule) \
     X (BandpassModule) \
     X (ClipFoldModule) \
+    X (TranceGateModule) \
     X (SplineFolderModule) \
     X (TextNoteModule) \
     X (ChordNameModule) \
@@ -143,6 +145,8 @@
     X (GrandPianoModule) \
     X (TR808Module) \
     X (TR909Module) \
+    X (BreakKitModule) \
+    X (TablaKitModule) \
     X (DrumPadsModule) \
     X (StringsModule) \
     X (CelloModule) \
@@ -223,6 +227,7 @@
     X (SpringTankModule) \
     X (MicrotuningModule) \
     X (XYModule) \
+    X (StateMorphModule) \
     X (AquaDrumkitModule) \
     X (SyncOscModule) \
     X (SuperMidiModule) \
@@ -239,11 +244,15 @@
     X (AudioToFilterModule) \
     X (TiltEQModule) \
     X (Graphic7EQModule) \
-    X (PanFilterModule)
+    X (PanFilterModule) \
+    X (SampleFoundryModule) \
+    X (LivePitchFormantModule) \
+    X (BeatStretcherModule)
 
 // The GUI versions of the plugins merged into Aquanode Modular (src/Plugins)
 #define AQUANODE_PLUGIN_GUI_MODULES(X) \
     X (VitaFxGuiModule) \
+    X (VitaFxEnhancedGuiModule) \
     X (AquanovaGuiModule) \
     X (AquaVibrioGuiModule) \
     X (AquaMassifGuiModule) \
@@ -256,6 +265,7 @@
     X (CoveGrooveGuiModule) \
     X (VirtualDX7GuiModule) \
     X (VitaGuiModule) \
+    X (VitaEnhancedGuiModule) \
     X (NoteAdderGuiModule) \
     X (SoundscapeGuiModule) \
     X (SlicerGuiModule) \

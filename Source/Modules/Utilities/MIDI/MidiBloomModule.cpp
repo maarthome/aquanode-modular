@@ -471,17 +471,12 @@ public:
         d.displayName = "MIDI Bloom";
         d.searchKeywords = "chords progression generative harmony jazz lush pads chord generator quartal pentatonic";
         d.description =
-            "Lush chord progressions from one held note: the newest held key sets the key (or Autoplay plays in Key), and "
-            "it walks through chords that can follow one another, voiced in the middle without their roots, moved to the "
-            "nearest notes, over the root in the bass. Character picks the harmony - Mellow 7ths, Deep Minor, Bright "
-            "Major, Floating Sus, Lydian Haze, Turnaround, Cinematic Minor, Quartal & Penta (the card describes each). "
-            "Change: how long a chord lasts; Passing: how often one-beat passing chords come; Tension: how often altered "
-            "and sharp-fifth chords are chosen. Voicing, Register, Bass, Extra Bass (the root again one to three octaves "
-            "further down), Roll (the notes bloom upward), Velocity, Humanize, Hold Common (shared notes ring on), Seed, "
-            "Transpose (all it plays, up to two octaves either way), Resolve (On: phrases of four chords - the fourth comes home, low and "
-            "mellow, the third leaning toward it; Home: the same, landing on a triad, 6 or 6/9 (Home Chord) over a deeper bass; "
-            "Mixed: the chords before home a cadence - IV, V7, ii-V, IV-V, V7/V-V or a jazz ii9-V13 - a new one each phrase; "
-            "Resolve Every: home on every 3rd or 4th chord). Rec on the card saves what it plays as a .mid file. With MPE, the notes it plays take the bend, pressure and slide of the finger that leads (the latest pressed) and follow them while they sound; what it records and saves is plain MIDI.";
+            "Lush chord progressions from one held note: the newest key sets the key (or Autoplay plays in Key) and it "
+            "walks through chords that can follow one another, voiced around the middle over the root in the bass. "
+            "Character picks the harmony (the card describes each); Change, Passing and Tension shape the progression; "
+            "Voicing, Register, Bass, Extra Bass, Roll, Velocity, Humanize, Hold Common, Seed and Transpose shape the "
+            "notes; Resolve brings phrases home. Rec saves what it plays as a .mid file. With MPE the notes follow the "
+            "leading finger's bend, pressure and slide.";
         d.section = ModuleSection::Utility;
         d.sockets = { midiIn ("midiIn", "MIDI In"), midiOut ("midiOut", "MIDI Out"), tempoIn() };
         juce::StringArray chars;
@@ -887,7 +882,7 @@ private:
                     int ord = 0;
                     for (int p : notes)
                     {
-                        queueEvent (at - 0.004, p, 0.0f, false);   // (off just before: struck anew)
+                        queueEvent (at - 0.004, p, 0.0f, false);   // (off right before: struck anew)
                         const float vel = juce::jlimit (0.03f, 1.0f, vel0 * soft * (1.0f - hum * 0.3f * rand01()));
                         queueEvent (at + (double) ord++ * rollBeats * 0.35, p, vel, true);
                     }

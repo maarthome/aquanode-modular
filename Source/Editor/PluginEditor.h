@@ -32,6 +32,8 @@ public:
     PatchCanvas& getCanvas() { return canvas; }
 
     void addPluginGui (const juce::String& pluginId);
+
+    void addPluginGuiNow (const juce::String& pluginId);   // (7.1.7: after Vita's choice)
     void buildPluginPatch (const juce::String& pluginId, const juce::File& presetFile, bool replace);
 
 private:
@@ -68,7 +70,27 @@ private:
     KeyboardHeightHandle keyboardHandle;
     KeyZoomToggle keyZoomToggle;    // beside the grip: the keys' pinch zoom on / off
     juce::Viewport sidebarViewport;   // makes the sidebar scrollable when its content exceeds the visible height
+
+    // The patch area's frame: the editor scales it (the desktop's uniform UI
+    // scale), the canvas inside stays unscaled. JUCE 9 does not clip a scaled
+    // child to its bounds, so a scaled canvas let its cards (themselves zoomed)
+    // draw over the sidebar wherever they lay behind it; unscaled, the canvas -
+    // and every card in it - is clipped to the patch area again.
+    struct PatchAreaFrame final : public juce::Component
+    {
+        PatchAreaFrame() { setInterceptsMouseClicks (false, true); }
+        void resized() override
+        {
+            for (auto* c : getChildren())
+                c->setBounds (getLocalBounds());
+        }
+    };
+    PatchAreaFrame patchAreaFrame;
     PatchCanvas canvas;
+
+    // Undo / Redo bring the patch back the way loading one does, whose change
+    // message resets the view: while this is set it keeps pan and zoom
+    bool keepViewOnChange { false };   // (7.0.2) set by Undo / Redo until their change message has come
 
     // Dark bar across the top of the patch area, mirroring the mutator strip at
     // the bottom. Purely the background: the buttons stay editor children so

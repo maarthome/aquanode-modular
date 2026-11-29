@@ -45,6 +45,11 @@
 #include <utility>
 #include <vector>
 
+// (7.0.3) CPU > Sample-accurate notes, which some of the plugins read (outside their namespaces)
+#include "../../Modules/Shared/NoteTiming.h"
+// (7.0.4) time and pitch apart with two grains (the Slicer's One Slice, Chromatic)
+#include "../../Modules/Shared/GrainStretch.h"
+
 #include <assert.h>
 #include <float.h>
 #include <limits.h>

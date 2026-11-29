@@ -306,6 +306,7 @@ namespace
                 addAndMakeVisible (lb);
             }
             refreshSlots();
+            getProperties().set ("cardKnobs", true);   // (7.1.6) the knobs in the card's own look
             startTimerHz (15);
         }
 

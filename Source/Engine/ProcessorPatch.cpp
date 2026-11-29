@@ -5,6 +5,8 @@
 #include "../Modules/Utilities/MIDI/DiscardMidiModule.h"
 #include "../Modules/Utilities/Control/DawModModule.h"
 #include "../Modules/Utilities/MIDI/PianoRollModule.h"
+#include "../Modules/Utilities/Control/StateMorphModule.h"
+#include "../Modules/SoundGeneration/Wavetables/WavetableMorphModule.h"
 #include "PatchStateFiles.h"
 
 #include <algorithm>
@@ -42,6 +44,12 @@ void AquanodeModularAudioProcessor::attachModuleHooks (ModuleInstance& inst)
         roll->playAllRolls = [this] (bool play) { playAllPianoRolls (play); };
         roll->anyRollPlaying = [this] { return anyPianoRollPlaying(); };
     }
+    // (7.0.3) a State Morph moves this patch's knobs
+    if (auto* morph = dynamic_cast<StateMorphModule*> (inst.dsp.get()))
+        morph->attachTo (this);
+    // (7.0.3) a Wavetable Morph sends to this patch's modules
+    if (auto* tables = dynamic_cast<WavetableMorphModule*> (inst.dsp.get()))
+        tables->attachTo (this);
 }
 
 void AquanodeModularAudioProcessor::playAllPianoRolls (bool play)

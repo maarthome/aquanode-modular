@@ -73,6 +73,7 @@ int HostedPluginModule::wantedBlock() const
 class HostedEditorHolder : public juce::Component,
                            public ExtraContentParamListener,
                            public PluginEditorLender,
+                           public PatchEditRequester,          // (7.0.3: for a plugin whose editor changes the patch)
                            private juce::ComponentListener
 {
 public:
@@ -80,6 +81,14 @@ public:
         : processor (std::move (p)), module (&owner)
     {
         setOpaque (false);
+        // (7.0.3) the plugin may ask for patch edits through this card (before its editor is made,
+        // so the editor can see it can)
+        juce::Component::SafePointer<HostedEditorHolder> safe (this);
+        bindPatchEdits (owner.getSpec().pluginId, *processor, [safe] (std::function<void (AquanodeModularAudioProcessor&, int)> edit)
+        {
+            if (safe != nullptr && safe->requestPatchEdit != nullptr)
+                safe->requestPatchEdit (std::move (edit));
+        });
        #if JUCE_MAJOR_VERSION >= 9
         editor.reset (processor->createEditorAndMakeActive());
        #else
@@ -346,7 +355,7 @@ int HostedPluginModule::latencySamples() const
 void HostedPluginModule::rawMidiMessage (const juce::MidiMessage& message)
 {
     // a note on a member channel - or its Slide, Pressure or Bend, which an MPE controller sends
-    // just before the note: a plugin that plays MPE switches it on (6.9.13: else the first
+    // right before the note: a plugin that plays MPE switches it on (6.9.13: else the first
     // note's Slide went missing)
     if (! mpeOn && message.getChannel() >= 2
         && (message.isNoteOn() || message.isPitchWheel() || message.isChannelPressure() || message.isControllerOfType (74)))

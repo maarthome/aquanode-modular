@@ -6,7 +6,7 @@
 //     namespace aqp_vita { #include AQP_VITA_SRC(synth_oscillator.h) }
 //
 // Vita is the GPL Vital synthesizer by Matt Tytel ("measured-1.5.5" sources, see
-// PluginSources/vita/VITAL_README.md and VITAL_LICENSE), without Vital's name, logo and sign-in,
+// Plugins/Vita/Code/VITAL_README.md and VITAL_LICENSE), without Vital's name, logo and sign-in,
 // as Matt Tytel asks of forks. Aquanode Modular's copy is made by tools/build/make_vita_sources.py.
 #include "../Host/PluginPrelude.h"
 
@@ -34,9 +34,9 @@
 #endif
 
 // the third-party libraries Vita uses stay global (one copy for the GUI and patch versions)
-#include "../../PluginSources/vita/Source/json/json.h"
-#include "../../PluginSources/vita/Source/concurrentqueue/concurrentqueue.h"
-#include "../../PluginSources/vita/Source/kissfft/kissfft.h"
+#include "Code/Source/json/json.h"
+#include "Code/Source/concurrentqueue/concurrentqueue.h"
+#include "Code/Source/kissfft/kissfft.h"
 
 #define JucePlugin_Name "Vita"
 #define JucePlugin_IsSynth 1
@@ -51,11 +51,21 @@
 
 // where Aquanode Modular's copy of Vita's sources is, relative to src/Plugins:
 //     #include AQP_VITA_SRC(synth_base.h)
-#define AQP_VITA_SRC(file) AQP_STRINGIFY(../../PluginSources/vita/Source/file)
+#define AQP_VITA_SRC(file) AQP_STRINGIFY(../../Plugins/Vita/Code/Source/file)
+
+// (7.1.7) Enhanced Vita is the same sources compiled a second time, in namespace aqp_vitae with
+// AQP_VITA_ENHANCED 1 (PluginVitaEnhanced.cpp): twelve oscillators, three samplers, fifteen
+// filters and three of each effect. The original (aqp_vita) is compiled with it 0, as it was.
+#ifndef AQP_VITA_ENHANCED
+ #define AQP_VITA_ENHANCED 0
+#endif
+#ifndef AQP_VITA_NS
+ #define AQP_VITA_NS aqp_vita
+#endif
 
 // Vita's name and version where its sources ask for ProjectInfo (Aquanode Modular's own
 // ProjectInfo stays untouched outside the namespace)
-namespace aqp_vita
+namespace AQP_VITA_NS
 {
     // Vita's sources are written for a JuceHeader.h that declares "using namespace juce"
     using namespace juce;
@@ -66,7 +76,17 @@ namespace aqp_vita
     using juce::Rectangle;
 
     // Vita draws with juce::Graphics; the little that stays of Vital's shaders is in vita_gfx.h
-    #include "../../PluginSources/vita/Source/vita_gfx.h"
+    #include "Code/Source/vita_gfx.h"
+
+    // (Aquanode 7.0.3) the sampler's Drum Loop (kind 0) and Chord (kind 1), made by Aquanode
+    // Modular's own instruments: set by Aquanode (PluginVita.cpp); empty where nothing sets it.
+    // It works off the message thread and calls done back on it (an empty buffer: nothing made).
+    using SampleMadeFn = std::function<void (juce::AudioBuffer<float> audio, double sampleRate, juce::String name)>;
+    inline std::function<void (int kind, juce::uint32 seed, SampleMadeFn done)>& aquanodeSampleMaker()
+    {
+        static std::function<void (int, juce::uint32, SampleMadeFn)> maker;
+        return maker;
+    }
 
     namespace ProjectInfo
     {

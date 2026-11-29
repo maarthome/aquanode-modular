@@ -1,9 +1,11 @@
 #include "DrumPadModules.h"
+#include "../../Shared/ResynthDrums.h"
 #include "../../../Platform/AndroidDocuments.h"
 
 using namespace aquanode;
 using namespace aquanode::drumpads;
 namespace pd = aquanode::physdrums;
+namespace rd = aquanode::resynthdrums;
 
 namespace
 {
@@ -113,11 +115,142 @@ namespace
     }
 
     //==========================================================================
+    // (7.1.4) the Tabla Kit's sounds: each bol's strokes and two both-hands bols. (7.1.5) The single
+    // strokes are no longer menu entries of their own: a pad's Character knob goes through its bol's
+    // strokes (soft to hard), Stepped or Smooth.
+    struct TablaSound { juce::String name, shortName; juce::StringArray bols; };
+
+    const std::vector<TablaSound>& tablaSounds()
+    {
+        static const std::vector<TablaSound> v = []
+        {
+            std::vector<TablaSound> r;
+            const char* groups[6][2] = { { "Ghe Open", "GHE" }, { "Ghe Bend", "GHE~" }, { "Na", "NA" }, { "Ta", "TA" }, { "Tin", "TIN" }, { "Taka", "TAKA" } };
+            for (auto& g : groups) r.push_back ({ g[0], g[1], juce::StringArray (g[0]) });
+            r.push_back ({ "Dha (Ghe + Na)", "DHA", juce::StringArray ("Ghe Open", "Na") });
+            r.push_back ({ "Dhin (Ghe + Tin)", "DHIN", juce::StringArray ("Ghe Open", "Tin") });
+            return r;
+        }();
+        return v;
+    }
+
+    int tablaIndex (const juce::String& name)
+    {
+        const auto& v = tablaSounds();
+        for (size_t i = 0; i < v.size(); ++i) if (v[i].name == name) return (int) i;
+        return 0;
+    }
+
+    // (7.1.5) a pad's default: a bol, how it picks its stroke, and which stroke (7.1.4's pads 9 - 16
+    // were single strokes: the same strokes now, by Character)
+    struct TablaPad { const char* sound; const char* stroke; };
+    const TablaPad kTablaDefault[kPads] = { { "Ghe Open", nullptr }, { "Ghe Bend", nullptr }, { "Na", nullptr }, { "Ta", nullptr },
+                                            { "Tin", nullptr }, { "Taka", nullptr }, { "Dha (Ghe + Na)", nullptr }, { "Dhin (Ghe + Tin)", nullptr },
+                                            { "Ghe Open", "Ghe Open 1" }, { "Ghe Open", "Ghe Open 10" }, { "Ghe Bend", "Ghe Bend 5" }, { "Na", "Na 2" },
+                                            { "Ta", "Ta 1" }, { "Tin", "Tin 4" }, { "Taka", "Taka 4" }, { "Na", "Na 5" } };
+
+    // which of a group's strokes Character c (0 .. 1) stands on: the one below and how far towards the next
+    void tablaCharacter (const std::vector<int>& g, double c, int& lo, int& hi, double& frac)
+    {
+        const int n = (int) g.size();
+        const double x = juce::jlimit (0.0, 1.0, c) * (double) juce::jmax (0, n - 1);
+        lo = juce::jlimit (0, juce::jmax (0, n - 1), (int) std::floor (x));
+        hi = juce::jmin (n - 1, lo + 1);
+        frac = x - lo;
+    }
+    constexpr int kBreakSlots = 12;
+
+    //==========================================================================
     // Rendering (background thread)
     //==========================================================================
     std::shared_ptr<PadSound> renderPad (Kit kit, const PadSpec& s, double sr, std::shared_ptr<const PadSample> sample)
     {
         auto out = std::make_shared<PadSound>();
+        if (kit == Kit::BreakKit || kit == Kit::TablaKit)
+        {
+            rd::Mods m;
+            m.pitch = std::pow (2.0, s.tune / 12.0);
+            m.decay = juce::jlimit (25.0, 400.0, s.decay) / 100.0;
+            m.tone = juce::jlimit (0.0, 100.0, s.tone) / 100.0;
+            m.attack = juce::jlimit (-1.0, 1.0, s.extra[0]);
+            if (kit == Kit::BreakKit) { m.body = juce::jlimit (-1.0, 1.0, s.extra[1]); m.noise = juce::jlimit (-1.0, 1.0, s.extra[2]); }
+            else                      { m.bend = 1.0 + juce::jlimit (-1.0, 1.0, s.extra[1]); m.ring = juce::jlimit (-1.0, 1.0, s.extra[2]); }
+            // each variant: the models (bank, sound) it sounds together
+            std::vector<std::vector<std::pair<rd::Bank, int>>> vars;
+            if (kit == Kit::BreakKit)
+            {
+                const auto bank = s.kitSel == 1 ? rd::Bank::Break2 : rd::Bank::Break1;
+                if (s.sound >= 0 && s.sound < rd::numSounds (bank))
+                    for (int v = 0; v < kVariants; ++v) vars.push_back ({ { bank, s.sound } });
+            }
+            else
+            {
+                const auto& ts = tablaSounds();
+                const auto& t = ts[(size_t) juce::jlimit (0, (int) ts.size() - 1, s.sound)];
+                if (s.pick == 1 || s.pick == 2)
+                {
+                    // (7.1.5) Character: one stroke of each of the pad's bols (Stepped), or a blend of the two
+                    // strokes it lies between (Smooth); two draws of its noise
+                    const double c = juce::jlimit (0.0, 100.0, s.character) / 100.0;
+                    for (int v = 0; v < 2; ++v)
+                    {
+                        auto& L = out->l.emplace_back(); auto& R = out->r.emplace_back();
+                        for (const auto& bol : t.bols)
+                        {
+                            const auto& g = rd::tablaGroup (bol.toStdString());
+                            if (g.empty()) continue;
+                            int lo, hi; double frac;
+                            tablaCharacter (g, c, lo, hi, frac);
+                            if (s.pick == 1 && frac >= 0.5) lo = hi;
+                            const auto& a = rd::sound (rd::Bank::Tabla, g[(size_t) lo]);
+                            rd::Rendered r;
+                            if (s.pick == 2 && hi != lo && frac > 1.0e-4)
+                            {
+                                const auto mix = rd::morph (a, rd::sound (rd::Bank::Tabla, g[(size_t) hi]), (float) frac);
+                                r = rd::render (mix, m, sr, (uint32_t) (v + 1));
+                            }
+                            else
+                                r = rd::render (a, m, sr, (uint32_t) (v + 1));
+                            if (r.l.size() > L.size()) { L.resize (r.l.size(), 0.0f); R.resize (r.l.size(), 0.0f); }
+                            for (size_t i = 0; i < r.l.size(); ++i) { L[i] += r.l[i]; R[i] += r.stereo ? r.r[i] : r.l[i]; }
+                            out->stereo = out->stereo || r.stereo;
+                        }
+                    }
+                    out->variants = (int) out->l.size();
+                    out->gentleVelocity = true;
+                    if (! out->stereo) for (auto& R : out->r) R.clear();
+                    return out;
+                }
+                else
+                {
+                    const auto& g1 = rd::tablaGroup (t.bols[0].toStdString());
+                    const auto& g2 = rd::tablaGroup (t.bols[t.bols.size() - 1].toStdString());
+                    const size_t n = t.bols.size() > 1 ? std::max (g1.size(), g2.size()) : g1.size();
+                    for (size_t k = 0; k < n; ++k)
+                    {
+                        std::vector<std::pair<rd::Bank, int>> parts { { rd::Bank::Tabla, g1[k * g1.size() / n] } };
+                        if (t.bols.size() > 1 && ! g2.empty()) parts.push_back ({ rd::Bank::Tabla, g2[k * g2.size() / n] });
+                        vars.push_back (parts);
+                    }
+                    out->byVelocity = true;   // (soft to hard: the groups are sorted by loudness)
+                }
+            }
+            out->variants = (int) vars.size();
+            out->l.resize (vars.size()); out->r.resize (vars.size());
+            for (size_t v = 0; v < vars.size(); ++v)
+            {
+                auto& L = out->l[v]; auto& R = out->r[v];
+                for (const auto& part : vars[v])
+                {
+                    const auto r = rd::render (rd::sound (part.first, part.second), m, sr, (uint32_t) (v + 1));
+                    if (r.l.size() > L.size()) { L.resize (r.l.size(), 0.0f); R.resize (r.l.size(), 0.0f); }
+                    for (size_t i = 0; i < r.l.size(); ++i) { L[i] += r.l[i]; R[i] += r.stereo ? r.r[i] : r.l[i]; }
+                    out->stereo = out->stereo || r.stereo;
+                }
+            }
+            if (! out->stereo) for (auto& R : out->r) R.clear();
+            return out;
+        }
         if (kit == Kit::Samples)
         {
             if (sample == nullptr || sample->l.empty()) return out;
@@ -130,6 +263,7 @@ namespace
             const bool st = ! sample->r.empty();
             out->stereo = st;
             out->variants = 1;
+            out->l.resize (1); out->r.resize (1);
             auto& L = out->l[0]; auto& R = out->r[0];
             L.resize ((size_t) outLen); if (st) R.resize ((size_t) outLen);
             auto read = [&] (const std::vector<float>& x, double p)
@@ -177,6 +311,7 @@ namespace
         m.tone = juce::jlimit (0.0, 100.0, s.tone) / 100.0;
         for (int k = 0; k < 3; ++k) m.extra[k] = juce::jlimit (-1.0, 1.0, s.extra[k]);
         out->variants = kVariants;
+        out->l.resize (kVariants); out->r.resize (kVariants);
         for (int v = 0; v < kVariants; ++v)
         {
             const auto r = pd::render (preset, m, sr, 1.0, (uint64_t) (v + 1), true);
@@ -208,8 +343,49 @@ const std::vector<KitSound>& aquanode::drumpads::kitSounds (Kit k)
         for (const auto* p : presets909()) v.push_back ({ juce::String (p->name).fromFirstOccurrenceOf ("909 ", false, false), short909 (*p) });
         return v;
     }();
+    static const std::vector<KitSound> sBreak = []
+    {
+        std::vector<KitSound> v;
+        for (int i = 0; i < kBreakSlots; ++i) v.push_back ({ "Slice " + juce::String (i + 1), "S" + juce::String (i + 1) });
+        return v;
+    }();
+    static const std::vector<KitSound> sTabla = []
+    {
+        std::vector<KitSound> v;
+        for (const auto& t : tablaSounds()) v.push_back ({ t.name, t.shortName });
+        return v;
+    }();
     static const std::vector<KitSound> none;
-    return k == Kit::TR808 ? s808 : (k == Kit::TR909 ? s909 : none);
+    switch (k)
+    {
+        case Kit::TR808:    return s808;
+        case Kit::TR909:    return s909;
+        case Kit::BreakKit: return sBreak;
+        case Kit::TablaKit: return sTabla;
+        default:            return none;
+    }
+}
+
+juce::StringArray aquanode::drumpads::tablaSoundNames()
+{
+    juce::StringArray out;
+    for (const auto& t : tablaSounds()) out.add (t.name);
+    return out;
+}
+
+bool aquanode::drumpads::tablaStrokeToCharacter (const juce::String& strokeName, int& soundIndex, float& characterPercent)
+{
+    const auto bol = strokeName.upToLastOccurrenceOf (" ", false, false);
+    const auto& g = rd::tablaGroup (bol.toStdString());
+    if (g.empty()) return false;
+    for (size_t k = 0; k < g.size(); ++k)
+        if (strokeName == rd::soundName (rd::Bank::Tabla, g[k]))
+        {
+            soundIndex = tablaIndex (bol);
+            characterPercent = g.size() > 1 ? (float) (100.0 * (double) k / (double) (g.size() - 1)) : 50.0f;
+            return true;
+        }
+    return false;
 }
 
 juce::String aquanode::drumpads::knobLabel (Kit k, int sound, int which)
@@ -223,6 +399,8 @@ std::array<juce::String, 3> aquanode::drumpads::physicalLabels (Kit k, int sound
 {
     std::array<juce::String, 3> out;
     if (k == Kit::Samples) return out;
+    if (k == Kit::BreakKit) return { "Attack", "Body", "Noise" };
+    if (k == Kit::TablaKit) return { "Attack", "Bend", "Ring" };
     pd::Voice voice;
     if (k == Kit::TR808)
     {
@@ -263,6 +441,29 @@ ModuleDescriptor PadDrumModule::makeDescriptor (Kit k)
                         "Every pad can take any of the 71 fitted sounds. Tap a pad to hear and edit it: Level, Pan, Tune, Decay, Tone "
                         "and three knobs on the model. MIDI In plays the pads from Base Note up.";
     }
+    else if (k == Kit::BreakKit)
+    {
+        d.typeId = "osc.breakkit";
+        d.displayName = "Break Kit";
+        d.description = "Two drum breaks' slices on 4 x 4 pads, resynthesized: not the recordings but models fitted to them "
+                        "(partials with their glides, 32 bands of noise, the strike's click), played by a small synthesizer. "
+                        "Kit switches between the two breaks; the pads play Slice 1 - 12 from Base Note up (C2, as the Slicer "
+                        "exports them), pads 13 - 16 the first four again with twice the Decay. Each pad has Level, Pan, Tune, "
+                        "Decay (past 100 % a slice rings on beyond where it was cut), Tone, Attack, Body (the partials) and "
+                        "Noise.";
+    }
+    else if (k == Kit::TablaKit)
+    {
+        d.typeId = "osc.tablakit";
+        d.displayName = "Tabla Kit";
+        d.description = "A tabla's strokes on 4 x 4 pads, resynthesized: models fitted to 83 recorded strokes (Ghe open and "
+                        "bent, Na, Ta, Tin, Taka), played by a small synthesizer. Each pad plays a bol (Dha and Dhin sound the "
+                        "bayan and dayan together), and Pick says which of its strokes: By Velocity plays them soft to hard by "
+                        "velocity, taking turns; Stepped plays the one the Character knob points at (its number shows under the knob); "
+                        "Smooth blends the two strokes Character lies between, so the knob glides through the drum's characters. "
+                        "Each pad has Level, Pan, Tune, Decay, Tone, Attack, Bend (the heel's slide and the strike's pitch drop) "
+                        "and Ring (the skin's ring apart from the rest). MIDI In plays the pads from Base Note up (C3).";
+    }
     else
     {
         d.typeId = "osc.drumpads";
@@ -276,13 +477,19 @@ ModuleDescriptor PadDrumModule::makeDescriptor (Kit k)
     }
     d.sockets = { midiIn ("midiIn", "MIDI In"), audioOut ("out", "Audio Out") };
     d.params.push_back (makeRotary ("level", "Level", 0.0f, 1.0f, 0.7f, 0));
-    d.params.push_back (makeSteppedList ("base", "Base Note", midiNoteNameChoices(), 36, 0).noMod());
+    d.params.push_back (makeSteppedList ("base", "Base Note", midiNoteNameChoices(),
+                                         k == Kit::BreakKit ? 48 : (k == Kit::TablaKit ? 60 : 36), 0).noMod());
+    if (k == Kit::BreakKit)
+        d.params.push_back (makeCombo ("kit", "Kit", { "Kit 1", "Kit 2" }, 0, 0).noMod());
     for (int i = 0; i < kPads; ++i)
     {
         int sound = 0;
         double a = 0.0, b = 0.0;
         if (k == Kit::TR808) { sound = k808Default[i]; a = k808[sound].defA; b = k808[sound].defB; }
         if (k == Kit::TR909) sound = index909 (k909Default[i]);
+        if (k == Kit::BreakKit) sound = i < kBreakSlots ? i : i - kBreakSlots;
+        if (k == Kit::TablaKit) sound = tablaIndex (kTablaDefault[i].sound);
+        const float decayDefault = k == Kit::BreakKit && i >= kBreakSlots ? 200.0f : 100.0f;
         int choke = 0;
         if (k == Kit::TR808 && (sound == 14 || sound == 15)) choke = 1;
         if (k == Kit::TR909)
@@ -299,7 +506,7 @@ ModuleDescriptor PadDrumModule::makeDescriptor (Kit k)
         d.params.push_back (hidden (makeRotary (pid (i, "lvl"), "Level", 0.0f, 1.0f, 0.8f)));
         d.params.push_back (hidden (makeRotary (pid (i, "pan"), "Pan", -1.0f, 1.0f, 0.0f)));
         d.params.push_back (hidden (makeRotary (pid (i, "tun"), "Tune", -24.0f, 24.0f, 0.0f, 0, "st")));
-        d.params.push_back (hidden (makeRotary (pid (i, "dec"), "Decay", 25.0f, 400.0f, 100.0f, 0, "%")));
+        d.params.push_back (hidden (makeRotary (pid (i, "dec"), "Decay", 25.0f, 400.0f, decayDefault, 0, "%")));
         d.params.push_back (hidden (makeRotary (pid (i, "ton"), "Tone", 0.0f, 100.0f, 50.0f, 0, "%")));
         d.params.push_back (hidden (makeRotary (pid (i, "ka"), "Knob A", 0.0f, 7.5f, (float) a)));
         d.params.push_back (hidden (makeRotary (pid (i, "kb"), "Knob B", 0.0f, 7.5f, (float) b)));
@@ -307,6 +514,19 @@ ModuleDescriptor PadDrumModule::makeDescriptor (Kit k)
         d.params.push_back (hidden (makeRotary (pid (i, "x2"), "Model 2", -1.0f, 1.0f, 0.0f)));
         d.params.push_back (hidden (makeRotary (pid (i, "x3"), "Model 3", -1.0f, 1.0f, 0.0f)));
         d.params.push_back (hidden (makeCombo (pid (i, "chk"), "Choke", { "None", "1", "2", "3", "4" }, choke)));
+        if (k == Kit::TablaKit)
+        {
+            // (7.1.5) how the pad picks its stroke, and the Character knob that picks it
+            int pick = 0;
+            float chr = 50.0f;
+            if (kTablaDefault[i].stroke != nullptr)
+            {
+                int snd = 0;
+                if (tablaStrokeToCharacter (kTablaDefault[i].stroke, snd, chr)) pick = 1;
+            }
+            d.params.push_back (hidden (makeCombo (pid (i, "pick"), "Pick", { "By Velocity", "Stepped", "Smooth" }, pick)).whenMissing (0.0f));
+            d.params.push_back (hidden (makeRotary (pid (i, "chr"), "Character", 0.0f, 100.0f, chr, 0, "%")).whenMissing (50.0f));
+        }
     }
     d.params.push_back (makeOutputTrim (-3.0f));
     return d;
@@ -330,6 +550,7 @@ void PadDrumModule::prepare (double sr)
     SynthModule::prepare (sr);
     pBase = paramIndex ("base");
     pLevel = paramIndex ("level");
+    pKit = paramIndex ("kit");
     for (int i = 0; i < kPads; ++i)
     {
         pPadLevel[i] = paramIndex (pid (i, "lvl"));
@@ -355,6 +576,12 @@ PadSpec PadDrumModule::padSpec (int pad) const
     s.knobA = g ("ka"); s.knobB = g ("kb");
     s.extra[0] = g ("x1"); s.extra[1] = g ("x2"); s.extra[2] = g ("x3");
     s.choke = (int) std::lround (g ("chk"));
+    s.kitSel = kitKind == Kit::BreakKit ? (int) std::lround (getParameter ("kit")) : 0;
+    if (kitKind == Kit::TablaKit)
+    {
+        s.pick = juce::jlimit (0, 2, (int) std::lround (g ("pick")));
+        s.character = g ("chr");
+    }
     return s;
 }
 
@@ -365,7 +592,8 @@ juce::uint64 PadDrumModule::specKey (int pad) const
     juce::uint64 h = 1469598103934665603ull;
     auto mix = [&h] (double v) { juce::int64 q = (juce::int64) std::llround (v * 10000.0); h = (h ^ (juce::uint64) q) * 1099511628211ull; };
     mix (s.sound); mix (s.tune); mix (s.decay); mix (s.tone); mix (s.knobA); mix (s.knobB);
-    mix (s.extra[0]); mix (s.extra[1]); mix (s.extra[2]); mix (renderRate.load());
+    mix (s.extra[0]); mix (s.extra[1]); mix (s.extra[2]); mix (renderRate.load()); mix (s.kitSel);
+    if (kitKind == Kit::TablaKit) { mix (s.pick); mix (s.pick == 0 ? 0.0 : s.character); }
     if (kitKind == Kit::Samples)
     {
         const juce::SpinLock::ScopedLockType sl (slots->lock);
@@ -470,6 +698,9 @@ juce::String PadDrumModule::padName (int pad) const
     }
     const auto& ks = kitSounds (kitKind);
     const int i = (int) std::lround (getParameter (pid (pad, "snd")));
+    if (kitKind == Kit::BreakKit && i >= rd::numSounds ((int) std::lround (getParameter ("kit")) == 1 ? rd::Bank::Break2 : rd::Bank::Break1))
+        return "-";
+    // (7.1.6) a Tabla Kit pad shows its bol alone: which of its strokes Character picks shows on the knob
     return i >= 0 && i < (int) ks.size() ? ks[(size_t) i].shortName : juce::String();
 }
 
@@ -536,12 +767,22 @@ void PadDrumModule::trigger (int pad, float velocity)
     auto& v = voices[(size_t) pick];
     if (v.active) retireSound (std::move (v.snd));
     const float vel = juce::jlimit (0.0f, 1.0f, velocity);
-    const float g = level * (0.12f + 0.88f * vel * vel * (2.0f - vel));   // a soft knee
+    // a soft knee; (7.1.4) strokes sorted soft to hard bring their own loudness: a gentler curve
+    const float g = (snd->byVelocity || snd->gentleVelocity) ? level * (0.45f + 0.55f * vel) : level * (0.12f + 0.88f * vel * vel * (2.0f - vel));
     const float a = (juce::jlimit (-1.0f, 1.0f, pan) + 1.0f) * 0.25f * juce::MathConstants<float>::pi;
     v.snd = std::move (snd);
     v.pad = pad; v.pos = 0; v.choke = choke;
-    v.variant = nextVariant[pad] % juce::jmax (1, v.snd->variants);
-    nextVariant[pad] = (nextVariant[pad] + 1) % kVariants;
+    const int nv = juce::jmax (1, v.snd->variants);
+    if (v.snd->byVelocity)
+    {
+        // the stroke the velocity asks for, and its neighbours in turn
+        const int centre = juce::jlimit (0, nv - 1, (int) std::lround (vel * (float) (nv - 1)));
+        const int spread = juce::jmin (3, nv);
+        v.variant = juce::jlimit (0, nv - 1, centre - spread / 2 + nextVariant[pad] % spread);
+    }
+    else
+        v.variant = nextVariant[pad] % nv;
+    nextVariant[pad] = (nextVariant[pad] + 1) % 1000000;
     v.gl = g * std::cos (a) * 1.41421356f;
     v.gr = g * std::sin (a) * 1.41421356f;
     v.fade = 1.0f; v.fadeStep = 0.0f;
@@ -687,6 +928,17 @@ namespace
             addAndMakeVisible (chokeBox);
             for (int i = 0; i < 5; ++i) chokeBox.addItem (i == 0 ? "No Choke" : "Choke " + juce::String (i), i + 1);
             chokeBox.onChange = [this] { set ("chk", (float) (chokeBox.getSelectedId() - 1)); };
+            if (kit == Kit::TablaKit)
+            {
+                // (7.1.5) how the pad picks its stroke: by velocity, or the Character knob (one stroke, or a blend)
+                addAndMakeVisible (pickBox);
+                pickBox.addItem ("By Velocity", 1);
+                pickBox.addItem ("Stepped", 2);
+                pickBox.addItem ("Smooth", 3);
+                pickBox.setTooltip ("Which of the bol's strokes the pad plays: By Velocity (soft to hard, in turn), "
+                                    "Stepped (the one Character points at) or Smooth (Character blends between two)");
+                pickBox.onChange = [this] { set ("pick", (float) (pickBox.getSelectedId() - 1)); refresh (true); };
+            }
 
             addKnob ("lvl", "Level", 0.0, 1.0);
             addKnob ("pan", "Pan", -1.0, 1.0);
@@ -695,6 +947,8 @@ namespace
             addKnob ("ton", "Tone", 0.0, 100.0, 1.0);
             if (kit == Kit::TR808) { addKnob ("ka", "", 0.0, 7.5); addKnob ("kb", "", 0.0, 7.5); }
             if (kit != Kit::Samples) { addKnob ("x1", "", -1.0, 1.0); addKnob ("x2", "", -1.0, 1.0); addKnob ("x3", "", -1.0, 1.0); }
+            if (kit == Kit::TablaKit) addKnob ("chr", "Character", 0.0, 100.0, 0.0);
+            getProperties().set ("cardKnobs", true);   // (7.1.6) the knobs in the card's own look
             refresh (true);
             startTimerHz (20);
         }
@@ -705,6 +959,7 @@ namespace
             auto top = r.removeFromTop (24);
             padBox.setBounds (top.removeFromLeft (96).reduced (1));
             chokeBox.setBounds (top.removeFromRight (100).reduced (1));
+            if (pickBox.isVisible()) pickBox.setBounds (top.removeFromRight (100).reduced (1));
             if (soundBox.isVisible()) soundBox.setBounds (top.reduced (1));
             else
             {
@@ -714,16 +969,16 @@ namespace
                 nameArea = top.reduced (4, 0);
             }
             r.removeFromTop (4);
-            const int perRow = 5;
+            const int perRow = 5, rowH = 80;
             const int rowsNeeded = ((int) knobs.size() + perRow - 1) / perRow;
-            auto knobArea = r.removeFromTop (rowsNeeded * 62);
+            auto knobArea = r.removeFromTop (rowsNeeded * rowH);
             const int kw = knobArea.getWidth() / perRow;
             for (size_t i = 0; i < knobs.size(); ++i)
             {
                 const int row = (int) i / perRow, col = (int) i % perRow;
-                auto cell = juce::Rectangle<int> (knobArea.getX() + col * kw, knobArea.getY() + row * 62, kw, 62);
-                knobs[i]->label.setBounds (cell.removeFromBottom (14));
-                knobs[i]->slider.setBounds (cell.reduced (6, 0));
+                auto cell = juce::Rectangle<int> (knobArea.getX() + col * kw, knobArea.getY() + row * rowH, kw, rowH);
+                knobs[i]->label.setBounds (cell.removeFromTop (14));
+                knobs[i]->slider.setBounds (cell.reduced (4, 0));
             }
             r.removeFromTop (4);
             waveArea = r.removeFromTop (52);
@@ -818,16 +1073,19 @@ namespace
 
         PadDrumModule* mod() const { return dynamic_cast<PadDrumModule*> (module.get()); }
 
+        // (7.1.6) as the cards' own knobs: the name above, the value below in a box that takes a typed value,
+        // a double click back to the pad's default
         void addKnob (const juce::String& id, const juce::String& name, double lo, double hi, double step = 0.0)
         {
             auto k = std::make_unique<KnobUi>();
             k->id = id;
-            k->slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-            k->slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+            k->slider.setSliderStyle (juce::Slider::RotaryVerticalDrag);
             k->slider.setRange (lo, hi, step);
             k->slider.setColour (juce::Slider::rotarySliderFillColourId, accent);
-            k->slider.setPopupDisplayEnabled (true, true, nullptr);
             auto* raw = k.get();
+            k->slider.textFromValueFunction = [this, raw] (double v) { return valueText (raw->id, v); };
+            k->slider.valueFromTextFunction = [this, raw] (const juce::String& t) { return valueFromText (raw->id, t); };
+            k->slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 52, 17);
             k->slider.onValueChange = [this, raw] { set (raw->id, (float) raw->slider.getValue()); };
             k->slider.onDragEnd = [this] { repaint(); };
             k->label.setText (name, juce::dontSendNotification);
@@ -836,6 +1094,64 @@ namespace
             addAndMakeVisible (k->slider);
             addAndMakeVisible (k->label);
             knobs.push_back (std::move (k));
+        }
+
+        // a knob's value as its box shows it
+        juce::String valueText (const juce::String& id, double v) const
+        {
+            const auto sign = [] (double x, int dp) { return (x > 0.0 ? "+" : "") + juce::String (x, dp); };
+            if (id == "lvl") return juce::String (v, 2);
+            if (id == "pan") return std::abs (v) < 0.005 ? juce::String ("C") : (v < 0.0 ? "L " : "R ") + juce::String (std::abs (v), 2);
+            if (id == "tun") return sign (v, 1) + " st";
+            if (id == "dec" || id == "ton") return juce::String (juce::roundToInt (v)) + " %";
+            if (id == "ka" || id == "kb") return juce::String (v, 1);
+            if (id == "chr") return characterText (v);
+            return sign (v, 2);
+        }
+
+        double valueFromText (const juce::String& id, const juce::String& t) const
+        {
+            const auto s = t.trim().toUpperCase();
+            if (id == "pan")
+            {
+                if (s == "C") return 0.0;
+                const double x = s.retainCharacters ("0123456789.").getDoubleValue();
+                return s.startsWithChar ('L') ? -x : (s.startsWithChar ('R') ? x : s.getDoubleValue());
+            }
+            if (id == "chr")
+            {
+                // a stroke's number (1 .. n), or for Smooth a place between two (2.5)
+                int n = 0, pick = 0;
+                tablaKnobState (n, pick);
+                if (n > 1 && pick != 0) return juce::jlimit (0.0, 100.0, (s.getDoubleValue() - 1.0) / (double) (n - 1) * 100.0);
+            }
+            return s.retainCharacters ("0123456789.-+").getDoubleValue();
+        }
+
+        // the selected Tabla Kit pad: how many strokes its bol has, how it picks among them
+        void tablaKnobState (int& n, int& pick) const
+        {
+            n = 0; pick = 0;
+            auto* mm = mod();
+            if (mm == nullptr || mm->kit() != Kit::TablaKit) return;
+            const int pad = mm->selectedPad;
+            pick = (int) std::lround (mm->getParameter (PadDrumModule::pid (pad, "pick")));
+            const int snd = (int) std::lround (mm->getParameter (PadDrumModule::pid (pad, "snd")));
+            const auto& t = tablaSounds()[(size_t) juce::jlimit (0, (int) tablaSounds().size() - 1, snd)];
+            n = (int) rd::tablaGroup (t.bols[0].toStdString()).size();
+        }
+
+        // (7.1.6) Character as the stroke it picks: its number among the bol's (soft to hard) for Stepped,
+        // where it lies between two for Smooth (3.4: four tenths on from the 3rd to the 4th)
+        juce::String characterText (double v) const
+        {
+            int n = 0, pick = 0;
+            tablaKnobState (n, pick);
+            if (n < 1) return juce::String (juce::roundToInt (v)) + " %";
+            if (pick == 0) return "-";
+            const double x = juce::jlimit (0.0, 1.0, v / 100.0) * (double) (n - 1);
+            if (pick == 1) return juce::String (juce::jlimit (0, n - 1, juce::roundToInt (x)) + 1);
+            return juce::String (x + 1.0, 1);
         }
 
         void set (const juce::String& what, float v)
@@ -860,20 +1176,26 @@ namespace
             const int snd = (int) std::lround (mm->getParameter (PadDrumModule::pid (pad, "snd")));
             if (soundBox.isVisible()) soundBox.setSelectedId (snd + 1, juce::dontSendNotification);
             chokeBox.setSelectedId ((int) std::lround (mm->getParameter (PadDrumModule::pid (pad, "chk"))) + 1, juce::dontSendNotification);
+            const int pick = mm->kit() == Kit::TablaKit ? (int) std::lround (mm->getParameter (PadDrumModule::pid (pad, "pick"))) : 0;
+            if (pickBox.isVisible()) pickBox.setSelectedId (pick + 1, juce::dontSendNotification);
             const auto phys = physicalLabels (mm->kit(), snd);
             for (auto& k : knobs)
             {
                 if (! k->slider.isMouseButtonDown())
                     k->slider.setValue (mm->getParameter (PadDrumModule::pid (pad, k->id.toRawUTF8())), juce::dontSendNotification);
                 if (! labels) continue;
+                if (const auto* spec = mm->getDescriptor().findParam (PadDrumModule::pid (pad, k->id.toRawUTF8())))
+                    k->slider.setDoubleClickReturnValue (true, spec->defaultValue);
+                k->slider.updateText();   // (the same value on another pad, or Character's stroke under a new Pick)
                 juce::String text = k->label.getText();
                 if (k->id == "ka") text = knobLabel (mm->kit(), snd, 0);
                 if (k->id == "kb") text = knobLabel (mm->kit(), snd, 1);
                 if (k->id == "x1") text = phys[0];
                 if (k->id == "x2") text = phys[1];
                 if (k->id == "x3") text = phys[2];
-                const bool used = text.isNotEmpty();
-                k->label.setText (used ? text : "-", juce::dontSendNotification);
+                bool used = text.isNotEmpty();
+                if (k->id == "chr") used = pick != 0;     // (By Velocity: the velocity picks, not the knob)
+                k->label.setText (used || k->id == "chr" ? text : "-", juce::dontSendNotification);
                 k->slider.setEnabled (used);
                 k->slider.setAlpha (used ? 1.0f : 0.3f);
             }
@@ -983,7 +1305,7 @@ namespace
 
         juce::WeakReference<SynthModule> module;
         juce::Colour accent;
-        juce::ComboBox padBox, soundBox, chokeBox;
+        juce::ComboBox padBox, soundBox, chokeBox, pickBox;
         juce::TextButton loadButton { "LOAD PAD" }, loadManyButton { "LOAD MANY" }, clearButton { "CLEAR" };
         std::vector<std::unique_ptr<KnobUi>> knobs;
         juce::Rectangle<int> waveArea, gridArea, nameArea;
@@ -1021,6 +1343,22 @@ public:
     static ModuleDescriptor descriptor() { return makeDescriptor (Kit::Samples); }
 };
 
+class BreakKitModule final : public PadDrumModule
+{
+public:
+    BreakKitModule() : PadDrumModule (Kit::BreakKit) {}
+    static ModuleDescriptor descriptor() { return makeDescriptor (Kit::BreakKit); }
+};
+
+class TablaKitModule final : public PadDrumModule
+{
+public:
+    TablaKitModule() : PadDrumModule (Kit::TablaKit) {}
+    static ModuleDescriptor descriptor() { return makeDescriptor (Kit::TablaKit); }
+};
+
+AQUANODE_REGISTER_MODULE (BreakKitModule, BreakKitModule::descriptor)
+AQUANODE_REGISTER_MODULE (TablaKitModule, TablaKitModule::descriptor)
 AQUANODE_REGISTER_MODULE (TR808Module, TR808Module::descriptor)
 AQUANODE_REGISTER_MODULE (TR909Module, TR909Module::descriptor)
 AQUANODE_REGISTER_MODULE (DrumPadsModule, DrumPadsModule::descriptor)

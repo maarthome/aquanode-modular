@@ -1,5 +1,5 @@
 // AudioStretcher, compiled into Aquanode Modular: the plugin's sources (Aquanode
-// Modular's own copy, in Source/PluginSources/audiostretcher) inside namespace
+// Modular's own copy, in Source/Plugins/AudioStretcher/Code) inside namespace
 // aqp_audiostretcher (see PluginPrelude.h), and its GUI module. It works on a
 // loaded sound offline - pitch and speed changed by the Rubber Band Library
 // in the background while the card shows how far it is - and plays the result
@@ -9,8 +9,8 @@
 namespace aqp_audiostretcher
 {
     using namespace ::RubberBand;
-    #include "../../PluginSources/audiostretcher/PluginProcessor.cpp"
-    #include "../../PluginSources/audiostretcher/PluginEditor.cpp"
+    #include "Code/PluginProcessor.cpp"
+    #include "Code/PluginEditor.cpp"
 }
 
 #include "../Host/PluginCatalog.h"

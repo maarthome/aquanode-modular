@@ -25,4 +25,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins (patch-version files live there too):
 //     #include AQP_VIRTUALDX7_SRC(PluginProcessor.h)
- #define AQP_VIRTUALDX7_SRC(file) AQP_STRINGIFY(../../PluginSources/virtualdx7/Source/file)
+ #define AQP_VIRTUALDX7_SRC(file) AQP_STRINGIFY(../../Plugins/VirtualDX7/Code/Source/file)

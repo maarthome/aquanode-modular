@@ -15,4 +15,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins:
 //     #include AQP_FM12_SRC(PluginProcessor.h)
- #define AQP_FM12_SRC(file) AQP_STRINGIFY(../../PluginSources/fm12/file)
+ #define AQP_FM12_SRC(file) AQP_STRINGIFY(../../Plugins/FM12/Code/file)

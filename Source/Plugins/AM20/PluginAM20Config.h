@@ -10,4 +10,4 @@
 #define JucePlugin_IsMidiEffect 0
 
 // where Aquanode Modular's copy of the plugin's sources is, relative to src/Plugins
-#define AQP_AM20_SRC(file) AQP_STRINGIFY(../../PluginSources/am20/file)
+#define AQP_AM20_SRC(file) AQP_STRINGIFY(../../Plugins/AM20/Code/file)

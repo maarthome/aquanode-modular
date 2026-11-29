@@ -662,6 +662,18 @@ float filterTableFrameDb (aquanode::SynthModule* m, int frame, int band)
     return f != nullptr ? f->frameValue (frame, band) : 0.0f;
 }
 
+// (7.0.3) a table handed over (the Wavetable Morph's Send to): its curves, and the Table switched to
+// Loaded - "" when it worked
+juce::String aqFilterTableLoadFrames (SynthModule& m, const std::vector<float>& frames, const juce::String& name)
+{
+    auto* ft = dynamic_cast<FilterTableModule*> (&m);
+    if (ft == nullptr) return "not a Filter Table EQ";
+    const auto problem = ft->curvesFrom (frames, 2048, name);
+    if (problem.isEmpty())
+        ft->setParameter ("table", (float) (filtertable::tableNames().size() - 1));
+    return problem;
+}
+
 #if AQUANODE_TEST_HARNESS
 // (test harness) a built-in table into a Filter Table EQ: "" when it worked
 juce::String filterTableLoadBuiltInForTest (SynthModule& m, int group, int index)

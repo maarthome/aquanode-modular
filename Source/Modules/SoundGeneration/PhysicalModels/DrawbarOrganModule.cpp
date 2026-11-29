@@ -91,7 +91,7 @@ namespace drawbar
     struct Registration { const char* name; const char* bars; };
     constexpr Registration kRegistrations[] = {
         { "Warm Jazz", "888000000" }, { "Full Organ", "888888888" }, { "Hollow", "808000000" }, { "Mellow Flute", "008000000" },
-        { "Bright Gospel", "888800000" }, { "Clicky Lead", "888000008" }, { "Ballad", "838000000" }, { "Reedy", "006876400" },
+        { "Bright Grand", "888800000" }, { "Clicky Lead", "888000008" }, { "Ballad", "838000000" }, { "Reedy", "006876400" },
         { "Soft Pad", "004302000" }, { "Screaming", "888886668" }, { "Bass Pedal", "850000000" }, { "Shimmer", "800000888" } };
 }
 

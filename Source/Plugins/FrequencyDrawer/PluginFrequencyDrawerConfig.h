@@ -15,4 +15,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins:
 //     #include AQP_FREQUENCYDRAWER_SRC(PluginProcessor.h)
- #define AQP_FREQUENCYDRAWER_SRC(file) AQP_STRINGIFY(../../PluginSources/frequencydrawer/file)
+ #define AQP_FREQUENCYDRAWER_SRC(file) AQP_STRINGIFY(../../Plugins/FrequencyDrawer/Code/file)

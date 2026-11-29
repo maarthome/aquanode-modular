@@ -15,4 +15,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins:
 //     #include AQP_SPECTRALSTEREOIZE_SRC(PluginProcessor.h)
- #define AQP_SPECTRALSTEREOIZE_SRC(file) AQP_STRINGIFY(../../PluginSources/spectralstereoize/file)
+ #define AQP_SPECTRALSTEREOIZE_SRC(file) AQP_STRINGIFY(../../Plugins/SpectralStereoize/Code/file)

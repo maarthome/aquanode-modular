@@ -15,4 +15,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins (patch-version files live there too):
 //     #include AQP_RESONATE_SRC(PluginProcessor.h)
- #define AQP_RESONATE_SRC(file) AQP_STRINGIFY(../../PluginSources/resonate/file)
+ #define AQP_RESONATE_SRC(file) AQP_STRINGIFY(../../Plugins/Resonate/Code/file)

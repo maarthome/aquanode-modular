@@ -230,7 +230,7 @@ public:
     // Save WAV (6.7.9): one hit of the morph as it plays now (where X / Y and
     // the knobs are, cables included), at Root, worked out here and now beside
     // the playing (a voice of its own) - empty while there is no grid yet.
-    // The silent tail is cut; a hit over full scale is brought just under it.
+    // The silent tail is cut; a hit over full scale is brought right under it.
     std::vector<float> renderCurrentHit (double& rateOut)
     {
         const auto* g = live.load (std::memory_order_acquire);

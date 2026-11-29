@@ -15,7 +15,8 @@ namespace aquanode::mutation
     inline bool skipsModule (const ModuleDescriptor& d)
     {
         return d.section == ModuleSection::InputOutput || d.typeId == "util.pianoroll"
-            || d.typeId == "util.spectrogram" || d.typeId == "util.spectrumcompare";   // views, not sound
+            || d.typeId == "util.spectrogram" || d.typeId == "util.spectrumcompare"    // views, not sound
+            || d.typeId == "util.statemorph";   // (7.0.3: its Morph would move every knob after the mutation)
     }
 
     // Delays stay as they were: an envelope's or an LFO's Delay stage (the

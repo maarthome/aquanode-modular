@@ -1,5 +1,7 @@
 #include "FruitEditor.h"
 #include "../../Editor/Sidebar.h"
+#include "../Host/PluginCatalog.h"
+#include "../Host/RandomPresetSources.h"
 #include <map>
 #include "../../Platform/AndroidDocuments.h"
 
@@ -245,6 +247,14 @@ FruitSlotCard::FruitSlotCard (FruitProcessor& p, int id, const juce::String& t)
             contentW = juce::jmax (inst->dsp->preferredModuleWidth(), 300);
             contentH = juce::jmax (inst->dsp->extraContentHeight(), 80);
             addAndMakeVisible (*content);
+            // (7.0.3) what opens plugins on the patch canvas opens them here (the editor says where)
+            if (auto* opener = dynamic_cast<aquanode::plugins::PluginStatesOpener*> (content.get()))
+                opener->openPluginStates = [this] (const std::vector<std::pair<juce::String, juce::MemoryBlock>>& what)
+                {
+                    if (onOpenPlugins) onOpenPlugins (what);
+                };
+            if (auto* lender = dynamic_cast<aquanode::plugins::PluginEditorLender*> (content.get()))
+                lender->requestOpenInPlugin = [this] { if (onOpenInPlugin) onOpenInPlugin(); };
         }
     }
     knobRows = ((int) controls.size() + kCols - 1) / kCols;
@@ -1872,6 +1882,50 @@ void FruitEditor::openCard (int moduleId, const juce::String& title)
     if (proc.getEngine().getInstance (moduleId) == nullptr) return;
     auto card = std::make_unique<FruitSlotCard> (proc, moduleId, title);
     card->onClose = [this, moduleId] { const juce::Component::SafePointer<FruitEditor> safe (this); juce::MessageManager::callAsync ([safe, moduleId] { if (safe) safe->closeCards (moduleId); }); };
+    // (7.0.3) the Preset Cloud's Open Preset / Open Position: each plugin into the first empty
+    // lane, its card opened (later: the click that asks is still running)
+    card->onOpenPlugins = [this] (std::vector<std::pair<juce::String, juce::MemoryBlock>> what)
+    {
+        const juce::Component::SafePointer<FruitEditor> safe (this);
+        juce::MessageManager::callAsync ([safe, what]
+        {
+            if (safe == nullptr) return;
+            std::vector<int> lanes;
+            for (const auto& [id, state] : what)
+                if (const int s = safe->proc.loadPluginState (id, state); s > 0)
+                    lanes.push_back (s);
+            safe->refreshAll();
+            for (const int s : lanes)
+                if (const auto& sl = safe->proc.slots[(size_t) s]; sl.synthId >= 0)
+                    safe->openCard (sl.synthId, two (s) + "  " + sl.name);
+        });
+    };
+    // the Random Plugin Preset's Open in Plugin: the plugin card holding its sound takes its lane
+    card->onOpenInPlugin = [this, moduleId]
+    {
+        const juce::Component::SafePointer<FruitEditor> safe (this);
+        juce::MessageManager::callAsync ([safe, moduleId]
+        {
+            if (safe == nullptr) return;
+            auto& p = safe->proc;
+            int lane = 0;
+            for (int s = 1; s < fruit::kSlots && lane == 0; ++s)
+                if (p.slots[(size_t) s].synthId == moduleId) lane = s;
+            auto* holder = dynamic_cast<aquanode::plugins::randompreset::PluginPresetHolder*> (p.moduleFor (moduleId));
+            auto* plugin = holder != nullptr ? holder->heldPlugin() : nullptr;
+            if (lane == 0 || plugin == nullptr) return;
+            const auto pluginId = holder->heldPluginId();
+            juce::MemoryBlock state;
+            plugin->getStateInformation (state);
+            safe->closeCards (moduleId);   // (its view goes with the module)
+            if (p.loadPluginState (pluginId, state, lane) > 0)
+            {
+                safe->refreshAll();
+                const auto& sl = p.slots[(size_t) lane];
+                safe->openCard (sl.synthId, two (lane) + "  " + sl.name);
+            }
+        });
+    };
     const int off = (int) cards.size() * 24;
     auto* parent = cardParent();
     card->setSize (juce::jmin (card->getWidth(), parent->getWidth() - 20), juce::jmin (card->getHeight(), parent->getHeight() - 20));

@@ -15,4 +15,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins:
 //     #include AQP_ADDITIVEKEYS_SRC(PluginProcessor.h)
- #define AQP_ADDITIVEKEYS_SRC(file) AQP_STRINGIFY(../../PluginSources/additivekeys/file)
+ #define AQP_ADDITIVEKEYS_SRC(file) AQP_STRINGIFY(../../Plugins/AdditiveKeys/Code/file)

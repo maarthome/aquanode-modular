@@ -1,12 +1,12 @@
 // Granulate, compiled into Aquanode Modular: the plugin's sources (Aquanode
-// Modular's own copy, in Source/PluginSources/granulate, from aquanode-plugins)
+// Modular's own copy, in Source/Plugins/Granulate/Code, from aquanode-plugins)
 // inside namespace aqp_granulate (see PluginPrelude.h), and its GUI module.
 #include "PluginGranulateConfig.h"
 
 namespace aqp_granulate
 {
-    #include "../../PluginSources/granulate/PluginProcessor.cpp"
-    #include "../../PluginSources/granulate/PluginEditor.cpp"
+    #include "Code/PluginProcessor.cpp"
+    #include "Code/PluginEditor.cpp"
 }
 
 #include "../Host/PluginCatalog.h"

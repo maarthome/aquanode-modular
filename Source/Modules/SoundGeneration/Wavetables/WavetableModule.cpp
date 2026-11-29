@@ -153,11 +153,16 @@ void WavetableModule::loadBuiltIn (int group, int index, uint32_t seed)
 {
     std::string name;
     const auto frames = aqBuiltinTable (group, index, seed, name);
+    loadFrames (frames, juce::String (name));
+}
+
+void WavetableModule::loadFrames (const std::vector<float>& frames, const juce::String& name)
+{
     if (frames.empty()) return;
     auto buf = std::make_shared<juce::AudioBuffer<float>> (1, (int) frames.size());
     std::copy (frames.begin(), frames.end(), buf->getWritePointer (0));
     setParameter ("frameSize", 3.0f);   // 2048
-    { const juce::SpinLock::ScopedLockType sl (nameLock); builtInName = juce::String (name); }
+    { const juce::SpinLock::ScopedLockType sl (nameLock); builtInName = name; }
     setLoadedSample (std::move (buf), 48000.0);
 }
 

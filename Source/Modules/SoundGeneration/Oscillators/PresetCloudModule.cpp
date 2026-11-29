@@ -1002,7 +1002,7 @@ private:
             }
         }
 
-        // a module just taken from the sidebar: its first map at once
+        // a module newly taken from the sidebar: its first map at once
         if (! configured && ! startedFirst)
         {
             startedFirst = true;
@@ -1195,6 +1195,7 @@ private:
 // it are spread out and grow, the further ones untouched.
 class PresetCloudView : public juce::Component,
                         public plugins::PatchEditRequester,
+                        public plugins::PluginStatesOpener,
                         private juce::Timer
 {
 public:
@@ -1217,15 +1218,18 @@ public:
                                   "lit and named while you hold, and letting go connects them (the map does not move while it is on). "
                                   "Morph then fades between the two: the same synth - every knob; two synths - a crossfade");
         openButton.setTooltip ("Adds the synth as a card of its own, with the lit dot's preset (with a line: Open Position - "
-                               "the sound at Morph's position; two synths: both)");
+                               "the sound at Morph's position; two synths: both). In Fruit DAW: into the first empty synth lane");
         disconnectButton.setTooltip ("Removes the line: the lit dot plays alone again");
         openButton.onClick = [this]
         {
             auto* m = mod();
-            if (m == nullptr || requestPatchEdit == nullptr) return;
+            if (m == nullptr || (requestPatchEdit == nullptr && openPluginStates == nullptr)) return;
             auto what = m->statesToOpen();
             if (what.empty()) return;
-            requestPatchEdit ([what] (AquanodeModularAudioProcessor& patch, int self) { plugins::openPluginsBeside (patch, self, what); });
+            if (openPluginStates != nullptr)   // (7.0.3) in a Fruit DAW lane: into its first empty lanes
+                openPluginStates (what);
+            else
+                requestPatchEdit ([what] (AquanodeModularAudioProcessor& patch, int self) { plugins::openPluginsBeside (patch, self, what); });
         };
         disconnectButton.onClick = [this] { if (auto* m = mod()) m->disconnect(); };
         autoButton.setTooltip ("Plays C3 by itself (struck again every bar), so a preset or a morph can be heard without "
@@ -1760,18 +1764,12 @@ static ModuleDescriptor presetCloudDescriptor()
     d.typeId = "osc.presetcloud";
     d.displayName = "Random Preset Cloud";
     d.description =
-        "The synth plugins' presets as a map of coloured dots, similar sounds close together - tap one to play it. "
-        "Their stock presets and the random presets of the latest Roll (Per Roll of them, fairly over the synths and "
-        "their kinds), read off their knobs and kinds without listening. Red: harsh leads, blue: gentle sweeps, green: "
-        "natural, violet: subtle, brown: basses. With Connect on, a drag draws a line from the lit dot to another (the "
-        "one it would join is lit while you hold); Morph then fades between the two - the same synth: every knob "
-        "(Smoother crossfades where its switches change), two synths: a crossfade. Open Preset adds the synth as a card "
-        "with the lit preset (with a line: Open Position, the sound at Morph's position); Disconnect removes the line; "
-        "Autoplay plays C3 by itself. Drag the map to move it, pinch to zoom; the lit dot sits under a lens. Mode Cepstral "
-        "Morph: both presets play whole, and the one the line's position is nearer is heard through the other's spectral "
-        "envelope (its formants, its tone) - not at all at the ends, fully at the middle, where the two cross over "
-        "(Smoother widens the crossover); Clarity as on Cepstral Morph. It takes 3072 samples (told to the host, and lined up "
-        "with the rest of the patch where it lines up latency).";
+        "The synth plugins' presets as a map of coloured dots, similar sounds close together - tap one to play it: "
+        "their stock presets and the random presets of the latest Roll. Red: harsh leads, blue: gentle sweeps, green:"
+        " natural, violet: subtle, brown: basses. With Connect on, drag a line between two dots and Morph fades "
+        "between them (Smoother softens switch changes); Mode Cepstral Morph plays one through the other's spectral "
+        "envelope. Open Preset adds the synth as a card with the lit preset; Autoplay plays C3 by itself. Drag to "
+        "move the map, pinch to zoom. Latency: 3072 samples.";
     d.section = ModuleSection::Oscillator;
     d.sidebarOrder = 8;
     d.searchKeywords = "preset map browser random cloud morph";

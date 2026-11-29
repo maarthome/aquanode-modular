@@ -2,11 +2,12 @@
 // cables drawn over it.
 #include "PluginEditor.h"
 #include "../Engine/Mutation.h"
-#include "../Presets/EffectAdders.h"
-#include "../Presets/PresetGenerators.h"
+#include "../Engine/Presets/EffectAdders.h"
+#include "../Engine/Presets/PresetGenerators.h"
 #include "../Plugins/Host/PluginCatalog.h"
 #include "../Plugins/Host/HostedPlugin.h"
 #include "../Platform/AndroidDocuments.h"
+#include <functional>
 #include <map>
 #include <set>
 #include "EditorShared.h"
@@ -122,6 +123,27 @@ void ModuleComponent::applySkin()
                 c.component->removeColour (juce::Slider::rotarySliderFillColourId);
             c.component->setLookAndFeel (laf);   // a slider makes its text box anew, in the new look
         }
+
+    // (7.1.6) the knobs on a card's own panel too, where the panel asks for it (its "cardKnobs" property:
+    // the pad kits', the Aqua Drumkit's) - in the card's look, unless a knob has a look of its own; a
+    // plugin's panel (the Fruit DAW's parts) and a panel with its own design (Tidebreeze's screens) do not ask
+    if (extraContent != nullptr && (bool) extraContent->getProperties()["cardKnobs"]
+        && dynamic_cast<aquanode::plugins::PluginEditorLender*> (extraContent.get()) == nullptr)
+    {
+        const juce::LookAndFeel* inherited = &getLookAndFeel();
+        const juce::LookAndFeel* ours[] = { inherited, &skeuoLookAndFeel(), &glassLookAndFeel() };
+        std::function<void (juce::Component&)> skin = [&] (juce::Component& parent)
+        {
+            for (auto* child : parent.getChildren())
+            {
+                if (auto* knob = dynamic_cast<juce::Slider*> (child); knob != nullptr && knob->isRotary())
+                    if (std::find (std::begin (ours), std::end (ours), &knob->getLookAndFeel()) != std::end (ours))
+                        knob->setLookAndFeel (laf);
+                skin (*child);
+            }
+        };
+        skin (*extraContent);
+    }
     repaint();
 }
 
@@ -356,6 +378,11 @@ void ModuleComponent::buildControls()
         {
             listener->paramsChangedByContent = [this] { refreshFromModel(); };
             listener->paramValuesChangedByContent = [this] { refreshControlValues(); };
+            listener->patchValuesChangedByContent = [this] (bool relayout)
+            {
+                if (relayout) canvas.refreshAllModuleValues();
+                else canvas.refreshAllControlValues();
+            };
         }
 
         // a plugin's editor on (or behind) the card: the Full Size view on request

@@ -16,4 +16,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins (patch-version files live there too):
 //     #include AQP_AQUANOVA_SRC(PluginProcessor.h)
- #define AQP_AQUANOVA_SRC(file) AQP_STRINGIFY(../../PluginSources/aquanova/file)
+ #define AQP_AQUANOVA_SRC(file) AQP_STRINGIFY(../../Plugins/Aquanova/Code/file)

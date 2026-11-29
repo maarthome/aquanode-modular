@@ -9,4 +9,4 @@
 #define JucePlugin_ProducesMidiOutput 0
 #define JucePlugin_IsMidiEffect 0
 
-#define AQP_AQUAMASSIF_SRC(file) AQP_STRINGIFY(../../PluginSources/aquamassif/file)
+#define AQP_AQUAMASSIF_SRC(file) AQP_STRINGIFY(../../Plugins/AquaMassif/Code/file)

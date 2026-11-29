@@ -1034,22 +1034,13 @@ ModuleDescriptor GrowlModule::descriptor()
     d.typeId = "osc.growl";
     d.displayName = "Growl";
     d.section = ModuleSection::Oscillator;
-    d.description = "Dubstep growls: a wavetable phase-modulated by a sine (FM, FM Ratio), swept by a tempo-synced LFO and "
-                    "an envelope, through a vowel filter and a comb, driven, folded, squashed by a three-band upward / "
-                    "downward compressor and clipped, a clean sine sub under it - and the raw sound for a pitch quantizer "
-                    "(Spectral Pitch Quantizer) in colour bass. Table: Vowel Saw, FM Growl, Sync Sweep, Fold Square, "
-                    "Formant Square, Metal Comb (32 frames each, Position through them, Warp bending the phase) or Custom, "
-                    "made on the card: Generate (a new table from a random recipe), Iterate (the selected table again "
-                    "through a Filter Sweep, Formant Sweep, Comb Sweep, Harmonic Shift, Fold, Self FM, Phase Warp or Sync "
-                    "whose amount sweeps over the frames - each frame its own, or the frame at Position swept into all; "
-                    "iterate again on the result), Undo; and from sound if wanted: Capture (a second of Audio In) or "
-                    "Resample (a second of Growl itself while a key is held). LFO (1/1 .. 1/32T; Sine, Triangle, Saw Down, "
-                    "Saw Up, Square, Yoy, Steps) to the table, FM, vowel, comb and cutoff; Env to the table, FM and pitch "
-                    "(dives); the mod wheel moves the table. Vowel (u - o - a - e - i), Formant, Res; Comb and Comb Freq; "
-                    "Cutoff, Reso; Drive, Fold, Clip. Squash, Time, Upward, Downward, Squash Out. Sub (an octave or two "
-                    "down or at the note; with it the growl is high-passed at 80 Hz), Unison with Detune and Width, "
-                    "Voices (1: mono, gliding), Glide, Octave, ADSR. Presets on the card (twelve held sounds, then one-hits that fall away over a second). MPE: each note bends on its own "
-                    "channel, pressure opens its vowel.";
+    d.description =
+        "Dubstep growls: a phase-modulated wavetable swept by a tempo-synced LFO and an envelope, through a vowel "
+        "filter, a comb, drive, fold, a three-band squash and a clipper, over a clean sine sub. Tables: six built in,"
+        " or Custom made on the card (Generate, Iterate through a sweep, Undo, or Capture / Resample a second of "
+        "sound). The LFO and Env move the table, FM, vowel, comb, cutoff and pitch; the mod wheel moves the table. "
+        "Unison, Voices, Glide, Octave and ADSR; presets on the card. MPE: each note bends on its own channel, "
+        "pressure opens its vowel.";
     d.sockets = { midiIn ("midiIn", "MIDI In"), audioIn ("audioIn", "Audio In (Capture)"), audioOut ("out", "Audio Out"), tempoIn() };
     d.params = {
         makeCombo  ("table",      "Table",        kTableNames, 1, 0, 2).noMod(),

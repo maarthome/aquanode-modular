@@ -8,7 +8,9 @@
 // Slicer's own waveform editor in the card (drag, add and delete slices, or
 // click to play them) and every playback knob taking cables.
 //
-// Keys: C1 and up play slice 1, 2, 3 ... ; B0 starts the random stream.
+// Keys: C1 and up play slice 1, 2, 3 ... ; B0 starts the random stream, and so
+// does Random (for as long as it is on); Rnd Bias leans it towards the short or
+// the long slices, Show lights the slices that play.
 // Region, Strength and End Mode decide the slicing: change them, then press
 // Re-Analyze (as in the plugin). The sample and the edited slices are saved
 // with the patch, so they come back on any machine.
@@ -22,6 +24,8 @@ namespace aqp_slicer
 }
 
 #include "../Host/PatchKit.h"
+#include "../../Engine/PluginProcessor.h"
+#include "../../Modules/Utilities/MIDI/PianoRollModule.h"
 
 using namespace aquanode;
 using namespace aquanode::plugins;
@@ -50,15 +54,92 @@ namespace
     // the GUI card keeps its sample in the patch too
     const bool audioRegistered = registerAudioAccess (kPlugin, { sliceAudioOf, setSliceAudio });
 
-    // Slicer's waveform editor, repainted while it plays
-    class SlicerView final : public juce::Component, private juce::Timer
+    //==========================================================================
+    // (7.0.3) To Piano Roll: the slices as notes in a Piano Roll that plays the Slicer - the
+    // one already playing into its MIDI In, or a new one beside it, wired in. The first 48
+    // slices, each on its own key from C2, where it starts and as long as it plays, at the
+    // patch's tempo; one Undo step in the roll.
+    void slicesToPianoRoll (AquanodeModularAudioProcessor& patch, int slicerId, const SP& slicer)
+    {
+        const double bpm = juce::jlimit (20.0, 400.0, patch.patchBpm.load());
+        const auto slices = slicer.slicesAsNotes (bpm, 48);
+        if (slices.empty())
+            return;
+
+        int rollId = -1;
+        for (const auto& c : patch.getCables())
+            if (c.toModule == slicerId && c.toSocket == "midiIn")
+                if (auto* inst = patch.getInstance (c.fromModule); inst != nullptr && inst->descriptor().typeId == "util.pianoroll")
+                    { rollId = c.fromModule; break; }
+        if (rollId < 0)
+        {
+            auto* me = patch.getInstance (slicerId);
+            const auto at = me != nullptr ? me->position + juce::Point<int> (0, 520) : juce::Point<int> (80, 80);
+            rollId = patch.addModule ("util.pianoroll", at);
+            if (rollId < 0)
+                return;
+            patch.addCable (rollId, "midiOut", slicerId, "midiIn");
+        }
+
+        auto* inst = patch.getInstance (rollId);
+        auto* roll = inst != nullptr ? dynamic_cast<PianoRollModule*> (inst->dsp.get()) : nullptr;
+        if (roll == nullptr)
+            return;
+        PianoRollModule::NoteList notes;
+        double end = 0.0;
+        for (const auto& sn : slices)
+        {
+            notes.push_back ({ sn.startBeat, sn.lengthBeats, sn.note, 0.8f });
+            end = juce::jmax (end, sn.startBeat + sn.lengthBeats);
+        }
+        roll->pushUndo();
+        roll->setParameter ("sync", 0.0f);                 // (its own tempo: the patch's, now)
+        roll->setParameter ("tempo", (float) bpm);
+        roll->setParameter ("bars", (float) juce::jlimit (1, PianoRollModule::kMaxBars,
+                                                          (int) std::ceil (end / PianoRollModule::kBeatsPerBar - 1.0e-6)));
+        roll->setNotes (std::move (notes));
+    }
+
+    // the GUI card's Slicer: its own window's To Piano Roll asks the card
+    const bool slicerEditsBound = registerPatchEditBinder (kPlugin, [] (juce::AudioProcessor& p, PatchEditFn request)
+    {
+        if (auto* s = dynamic_cast<SP*> (&p))
+            s->requestSlicesToPianoRoll = [s, request]
+            {
+                request ([s] (AquanodeModularAudioProcessor& patch, int self) { slicesToPianoRoll (patch, self, *s); });
+            };
+    });
+
+    // Slicer's waveform editor, repainted while it plays (7.0.3: and a To Piano Roll button under it)
+    class SlicerView final : public juce::Component, public PatchEditRequester, private juce::Timer
     {
     public:
-        explicit SlicerView (SP& p) : display (p) { addAndMakeVisible (display); startTimerHz (30); }
-        void resized() override { display.setBounds (getLocalBounds()); }
+        explicit SlicerView (SP& p) : display (p), slicer (&p)
+        {
+            addAndMakeVisible (display);
+            addAndMakeVisible (toRoll);
+            toRoll.setTooltip ("Writes the slices into a Piano Roll that plays this Slicer (one is added and wired in where "
+                               "none is): the first 48, each on its own key from C2, where it starts in the loop and as long as "
+                               "it plays at this Speed - at the patch's tempo");
+            toRoll.onClick = [this]
+            {
+                if (requestPatchEdit == nullptr) return;
+                SP* s = slicer;
+                requestPatchEdit ([s] (AquanodeModularAudioProcessor& patch, int self) { slicesToPianoRoll (patch, self, *s); });
+            };
+            startTimerHz (30);
+        }
+        void resized() override
+        {
+            auto b = getLocalBounds();
+            toRoll.setBounds (b.removeFromBottom (24).removeFromRight (110).reduced (0, 2));
+            display.setBounds (b.withTrimmedBottom (2));
+        }
     private:
         void timerCallback() override { display.repaint(); }
         aqp_slicer::WaveformDisplay display;
+        SP* slicer;
+        juce::TextButton toRoll { "To Piano Roll" };
     };
 }
 
@@ -66,15 +147,38 @@ namespace
 class SlicerPlayerModule final : public SynthModule
 {
 public:
+    // Random Bias: -1 the short slices, +1 the long ones
+    static ParamSpec biasKnob()
+    {
+        auto k = makeRotary ("lengthBias", "Rnd Bias", -1.0f, 1.0f, 0.0f, 4);
+        k.textFromValue = [] (double v)
+        {
+            const int pct = juce::roundToInt (std::abs (v) * 100.0);
+            return pct == 0 ? juce::String ("Even") : juce::String (v < 0.0 ? "Short " : "Long ") + juce::String (pct) + "%";
+        };
+        return k;
+    }
+
+    // (7.0.4) Root: the key that plays the chosen slice at its own pitch
+    static ParamSpec rootKnob()
+    {
+        auto k = makeRotary ("rootNote", "Root", 0.0f, 127.0f, 60.0f, 5, {}, false, 1.0f).noMod().visibleWhen ("keyMode", 1.0f);
+        k.textFromValue = [] (double v) { return juce::MidiMessage::getMidiNoteName (juce::roundToInt (v), true, true, 3); };
+        return k;
+    }
+
     static ModuleDescriptor descriptor()
     {
         ModuleDescriptor d;
         d.typeId = "plugin.slicer.player";
         d.displayName = kit::moduleName (kPlugin, "Slice Player");
-        d.description = "Slicer whole: Load a loop, it slices it at the hits, one slice per key from C1 up "
-                        "(B0 runs the random stream). Edit the slices in the waveform - drag them, right-click "
-                        "to delete, click to add or play (Click). Region, Strength and End Mode take effect "
-                        "with Re-Analyze. The sample and its slices are saved with the patch.";
+        d.description =
+            "Slicer whole: load a loop and it is sliced at the hits, one slice per key from C1 up (B0 plays random "
+            "slices; Rnd Bias favours the short or the long ones). Edit the slices in the waveform: tap adds, plays, "
+            "removes or moves them, right-click deletes. Engine: Clean (stereo, band-limited) or Lo-Fi. Region, Strength "
+            "and End Mode take effect with Re-Analyze, which finds slices again inside the region only. To Piano Roll "
+            "writes the slices into a Piano Roll; Keys: Slices on Keys, or One Slice, Chromatic (Resample or Keep "
+            "Length). The sample and its slices are saved with the patch.";
         d.section = ModuleSection::Oscillator;
         d.accent = kit::accentOf (kPlugin);
         d.sidebarOrder = 400;
@@ -89,13 +193,24 @@ public:
             makeRotary ("fadeoutMs", "Fadeout", 0.0f, 200.0f, 5.0f, 1, "ms"),
             makeCombo ("reverseMode", "Reverse", { "Off", "On" }, 0, 1, 1),
             makeCombo ("loopMode", "Loop", { "Off", "On" }, 0, 1, 1),
+            makeCombo ("engine", "Engine", { "Clean", "Lo-Fi" }, 0, 1, 1).noMod().whenMissing (1.0f),   // (7.0.2; 7.0.4: an older patch plays Lo-Fi, as it did)
 
             makeCombo ("monoMode", "Mono", { "Off", "On" }, 0, 2, 1),
             makeRotary ("sliceStrength", "Strength", 0.01f, 1.0f, 0.3f, 2, {}, true).noMod(),
             makeRotary ("regionStart", "Region In", 0.0f, 1.0f, 0.0f, 2).noMod(),
             makeRotary ("regionEnd", "Region Out", 0.0f, 1.0f, 1.0f, 2).noMod(),
             makeCombo ("sliceEndMode", "End Mode", { "Full Length", "Trim -40 dB", "Smart Trim" }, 2, 3, 2).noMod(),
-            makeCombo ("interactionMode", "Click", { "Adds Slices", "Plays Slices" }, 0, 3, 2).noMod()
+            makeCombo ("interactionMode", "Click", { "Adds Slices", "Plays Slices", "Removes Slices", "Moves Slices" }, 0, 3, 2).noMod(),
+
+            // (7.0.1) the random stream on a switch, which slices it favours, the playing ones lit
+            makeCombo ("randomPlay", "Random", { "Off", "On" }, 0, 4, 1),
+            biasKnob(),
+            makeCombo ("showPlaying", "Show", { "Off", "On" }, 1, 4, 1).noMod(),
+
+            // (7.0.4) Keys: a slice a key, or the chosen slice (tap it in the waveform) on every key
+            makeCombo ("keyMode", "Keys", { "Slices on Keys", "One Slice, Chromatic" }, 0, 5, 2).noMod(),
+            makeCombo ("chromaPitch", "Pitch", { "Resample", "Keep Length" }, 0, 5, 2).noMod().visibleWhen ("keyMode", 1.0f),
+            rootKnob()
         };
         return d;
     }
@@ -160,7 +275,7 @@ public:
         if (id == "analyze")
         {
             pushKnobs (true);
-            slicer->analyzeAndSlice();
+            slicer->analyzeAndSlice (true);   // (7.1.7: inside the region's bars only)
         }
         else if (id == "load")
         {
@@ -194,9 +309,16 @@ public:
             chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
                 [weak] (const juce::FileChooser& fc)
                 {
-                    if (auto* self = dynamic_cast<SlicerPlayerModule*> (weak.get()))
-                        if (fc.getResult().isDirectory())
-                            self->slicer->exportSlicesToDisc (fc.getResult());
+                    auto* self = dynamic_cast<SlicerPlayerModule*> (weak.get());
+                    if (self == nullptr || fc.getURLResults().isEmpty())
+                        return;   // (cancelled)
+                    // (7.1.2) and say how it went: it used to be silent either way
+                    const auto folder = fc.getResult();
+                    const bool ok = folder.isDirectory() && self->slicer->exportSlicesToDisc (folder);
+                    juce::NativeMessageBox::showMessageBoxAsync (ok ? juce::MessageBoxIconType::InfoIcon : juce::MessageBoxIconType::WarningIcon,
+                        "Export Slices",
+                        ok ? juce::String (self->slicer->getLastExportCount()) + " slices exported (FLAC, 48 kHz)."
+                           : juce::String ("The slices could not be written into that folder."));
                 });
         }
     }
@@ -205,7 +327,7 @@ public:
     {
         return slicer != nullptr ? std::make_unique<SlicerView> (*slicer) : nullptr;
     }
-    int extraContentHeight() const override { return 190; }
+    int extraContentHeight() const override { return 214; }   // (7.0.3: the To Piano Roll row too)
     int preferredModuleWidth() const override { return 620; }
 
     // the plugin's state (slices, sample path) - the knobs save themselves

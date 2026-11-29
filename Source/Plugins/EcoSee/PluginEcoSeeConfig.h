@@ -15,4 +15,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins:
 //     #include AQP_ECOSEE_SRC(PluginProcessor.h)
- #define AQP_ECOSEE_SRC(file) AQP_STRINGIFY(../../PluginSources/ecosee/file)
+ #define AQP_ECOSEE_SRC(file) AQP_STRINGIFY(../../Plugins/EcoSee/Code/file)

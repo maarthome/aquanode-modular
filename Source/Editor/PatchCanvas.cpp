@@ -2,8 +2,8 @@
 // Region Select.
 #include "PluginEditor.h"
 #include "../Engine/Mutation.h"
-#include "../Presets/EffectAdders.h"
-#include "../Presets/PresetGenerators.h"
+#include "../Engine/Presets/EffectAdders.h"
+#include "../Engine/Presets/PresetGenerators.h"
 #include "../Plugins/Host/PluginCatalog.h"
 #include "../Plugins/Host/HostedPlugin.h"
 #include "../Platform/AndroidDocuments.h"
@@ -177,6 +177,12 @@ void PatchCanvas::refreshAllModuleValues()
     for (auto& m : moduleComponents)
         m->refreshFromModel();
     repaint();
+}
+
+void PatchCanvas::refreshAllControlValues()
+{
+    for (auto& m : moduleComponents)
+        m->refreshControlValues();
 }
 
 ModuleComponent* PatchCanvas::findModuleComponent (int instanceId) const
@@ -1090,8 +1096,7 @@ bool PatchCanvas::pinchTouch (const juce::MouseEvent& e, bool down, bool up)
     if (zoomChanged)
     {
         rebuildGrid();
-        if (auto* parent = getParentComponent())
-            parent->resized();   // refresh the zoom readout
+        viewChanged();   // refresh the zoom readout
     }
     repaint();
     return true;
@@ -1204,8 +1209,7 @@ void PatchCanvas::setZoom (float newZoom, juce::Point<float> focusScreenPos)
     rebuildGrid();
     repaint();
 
-    if (auto* parent = getParentComponent())
-        parent->resized();   // refresh the zoom readout
+    viewChanged();   // refresh the zoom readout
 }
 
 void PatchCanvas::zoomBy (float factor)
@@ -1259,7 +1263,16 @@ void PatchCanvas::fitToContent()
     rebuildGrid();
     repaint();
 
-    if (auto* parent = getParentComponent())
+    viewChanged();
+}
+
+// the editor lays itself out again (its zoom readout): through onViewChanged where it
+// set one - the canvas sits in a clip holder of its own there, not right in the editor
+void PatchCanvas::viewChanged()
+{
+    if (onViewChanged)
+        onViewChanged();
+    else if (auto* parent = getParentComponent())
         parent->resized();
 }
 
@@ -1272,8 +1285,7 @@ void PatchCanvas::resetView()
     rebuildGrid();
     repaint();
 
-    if (auto* parent = getParentComponent())
-        parent->resized();
+    viewChanged();
 }
 
 void PatchCanvas::mouseDoubleClick (const juce::MouseEvent& e)

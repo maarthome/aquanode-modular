@@ -6,7 +6,7 @@
 // on the hardware, but not the same curve: the boost is a resonant shelf a
 // little above it, the attenuation a broad, gentle shelf a little below. So
 // boosting and cutting together does not cancel: the very lows rise with a
-// bump just around the frequency, and a dip opens above it (at 60 Hz, both
+// bump right around the frequency, and a dip opens above it (at 60 Hz, both
 // at 5: about +3.6 dB at 48 Hz, -2.7 dB at 110 Hz) - deep, tight bass with
 // the mud taken out.
 // High: a boost bell at 3, 4, 5, 8, 10, 12 or 16 kHz (Boost 0 - 10, up to
