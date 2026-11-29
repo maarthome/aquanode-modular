@@ -72,7 +72,7 @@ Aquanode Modular contains almost all plugins from my earlier [aquanode-plugins](
 
 ## The full list of the codebase structure, modules and plugins
 
-Click on a heading to open it. All in all there are 215 modules and 45 plugins, whose patch versions add 188 plugin modules (each named *Plugin - Part* in the sidebar).
+Click on a heading to open it. All in all there are 222 modules and 45 plugins, whose patch versions add 188 plugin modules (each named *Plugin - Part* in the sidebar).
 <details>
 <summary><strong>Codebase</strong></summary>
 
