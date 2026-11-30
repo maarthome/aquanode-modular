@@ -16,4 +16,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins (patch-version files live there too):
 //     #include AQP_COMBWEAVE_SRC(PluginProcessor.h)
- #define AQP_COMBWEAVE_SRC(file) AQP_STRINGIFY(../../PluginSources/combweave/file)
+ #define AQP_COMBWEAVE_SRC(file) AQP_STRINGIFY(../../Plugins/CombWeave/Code/file)

@@ -16,4 +16,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins (patch-version files live there too):
 //     #include AQP_CHORUSVERB_SRC(PluginProcessor.h)
- #define AQP_CHORUSVERB_SRC(file) AQP_STRINGIFY(../../PluginSources/chorusverb/file)
+ #define AQP_CHORUSVERB_SRC(file) AQP_STRINGIFY(../../Plugins/ChorusVerb/Code/file)

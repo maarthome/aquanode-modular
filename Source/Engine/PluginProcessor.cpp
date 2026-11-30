@@ -4,6 +4,7 @@
 // compiled graph), ProcessorState.cpp (saving and loading), ProcessorHistory.cpp
 // (undo / redo).
 #include "../Modules/Shared/AntiAlias.h"
+#include "../Modules/Shared/NoteTiming.h"
 #include "PluginProcessor.h"
 #include "../Editor/PluginEditor.h"
 #include "../Modules/Core/ModuleRegistry.h"
@@ -59,7 +60,8 @@ AquanodeModularAudioProcessor::AquanodeModularAudioProcessor()
         o.storageFormat = juce::PropertiesFile::storeAsXML;
         juce::PropertiesFile file (o);
         mpeEnabled.store (file.getBoolValue ("mpe.enabled", false));
-        aquanode::antiAliasEnabled().store (file.getBoolValue ("audio.antialias", false));   // (6.9.21: CPU > Anti-alias)
+        aquanode::antiAliasEnabled().store (file.getBoolValue ("audio.antialias", true));   // (6.9.21: CPU > Anti-alias; 7.0.3: on by default)
+        aquanode::sampleAccurateNotesEnabled().store (file.getBoolValue ("audio.sampleaccurate", true));   // (7.0.3: CPU > Sample-accurate notes)
         // the plugins' block (the top bar's Plugin Block)
         aquanode::plugins::HostedPluginModule::globalBlockSize().store (juce::jlimit (1, 512, file.getIntValue ("plugins.block", 128)));
         // (6.9.11) lining up and reporting latency, for all patches

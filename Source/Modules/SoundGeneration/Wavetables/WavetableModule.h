@@ -72,6 +72,8 @@ public:
     // (6.9.15) a built-in table (Vita's set, Massif's, or one generated - Massif's recipes, Vita's
     // own, Phizmo's): its 2048-sample frames become the table, saved with the patch like a file
     void loadBuiltIn (int group, int index, uint32_t seed);
+    // (7.0.3) frames of 2048 samples handed over (the Wavetable Morph's Send to), saved the same way
+    void loadFrames (const std::vector<float>& frames, const juce::String& name);
     std::unique_ptr<juce::Component> createExtraContentComponent() override;
     int extraContentHeight() const override { return 56; }
     float getUiPosition() const { return uiPosition.load (std::memory_order_relaxed); }

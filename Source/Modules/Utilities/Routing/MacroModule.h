@@ -4,7 +4,7 @@
 
 // Macro - one big knob whose cable sets other knobs. Patch Macro Out into as
 // many knobs as you like (of any module): each follows the Macro across its
-// WHOLE range - Macro at 0 % is the knob's minimum, 100 % its maximum - and
+// WHOLE range - Macro at 0 % is the knob's minimum, 100 % its top - and
 // the cable's depth blends between the knob's own setting (0 %) and the
 // Macro (100 %, the default); a negative depth turns it the other way. So one
 // turn can open a filter, raise a drive and darken a reverb together. The

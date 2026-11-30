@@ -1,5 +1,6 @@
 #include "../../../Platform/AndroidDocuments.h"
 #include "PianoRollModule.h"
+#include "RollScales.h"
 
 using namespace aquanode;
 
@@ -49,7 +50,7 @@ void PianoRollModule::setNotes (NoteList newNotes)
     {
         n.start = juce::jmax (0.0, n.start);
         n.length = juce::jlimit (1.0 / 64.0, maxBeat - n.start, n.length);
-        n.pitch = juce::jlimit (0, 127, n.pitch);
+        n.pitch = snapToScale (juce::jlimit (0, 127, n.pitch));   // (7.0.3: on the scale while one is chosen)
         n.velocity = juce::jlimit (0.01f, 1.0f, n.velocity);
     }
 
@@ -58,6 +59,22 @@ void PianoRollModule::setNotes (NoteList newNotes)
                       {
                           return a.start != b.start ? a.start < b.start : a.pitch < b.pitch;
                       });
+
+    // (7.0.3) two notes the scale brought onto one key at one time: one of them, the longer
+    if (aquanode::rollscale::isOn (scaleType()))
+        for (size_t i = 1; i < newNotes.size();)
+        {
+            auto& a = newNotes[i - 1];
+            const auto& b = newNotes[i];
+            if (std::abs (a.start - b.start) < 1.0e-9 && a.pitch == b.pitch)
+            {
+                a.length = juce::jmax (a.length, b.length);
+                a.velocity = juce::jmax (a.velocity, b.velocity);
+                newNotes.erase (newNotes.begin() + (std::ptrdiff_t) i);
+            }
+            else
+                ++i;
+        }
 
     if ((int) newNotes.size() > kMaxNotes)
         newNotes.resize ((size_t) kMaxNotes);
@@ -86,9 +103,32 @@ void PianoRollModule::publish()
                    retired.end());
 }
 
+int PianoRollModule::snapToScale (int pitch) const
+{
+    return aquanode::rollscale::nearest (scaleType(), scaleRoot(), pitch);
+}
+
+void PianoRollModule::setScale (int type, int root)
+{
+    type = juce::jlimit (0, aquanode::rollscale::numTypes() - 1, type);
+    root = juce::jlimit (0, 11, root);
+    if (type == scaleType() && root == scaleRoot())
+        return;
+    // the notes off the new scale move to it: one Undo step (Undo brings them, not the scale, back)
+    const bool moves = aquanode::rollscale::isOn (type)
+                       && std::any_of (notes.begin(), notes.end(), [type, root] (const PianoRollNote& n)
+                                       { return ! aquanode::rollscale::allows (type, root, n.pitch); });
+    if (moves)
+        pushUndo();
+    setParameter ("scaleType", (float) type);
+    setParameter ("scaleRoot", (float) root);
+    if (moves)
+        setNotes (notes);
+}
+
 void PianoRollModule::pushUndo()
 {
-    undoStack.push_back (notes);
+    undoStack.push_back ({ notes, scaleType(), scaleRoot() });
     if (undoStack.size() > 64)
         undoStack.erase (undoStack.begin());
 }
@@ -100,7 +140,9 @@ bool PianoRollModule::undo()
 
     auto previous = std::move (undoStack.back());
     undoStack.pop_back();
-    setNotes (std::move (previous));
+    setParameter ("scaleType", (float) previous.scaleType);
+    setParameter ("scaleRoot", (float) previous.scaleRoot);
+    setNotes (std::move (previous.notes));
     return true;
 }
 
@@ -393,6 +435,13 @@ int PianoRollModule::midiDriverAdvanceEvents (double sr, MidiDriverEvent* events
     const double loopLen = juce::jlimit (1, kMaxBars, (int) std::lround (param (pBars))) * kBeatsPerBar;
     recLoopLen = loopLen;
 
+    // (7.0.1) the loop interval: a playhead before its end comes round there to its start,
+    // one past it plays to the bars' end and comes round to its start (not while a song plays)
+    const double regionStart = juce::jlimit (0.0, loopLen, (double) param (pLoopStart));
+    const double regionEnd = juce::jlimit (0.0, loopLen, (double) param (pLoopEnd));
+    const bool region = regionEnd - regionStart > 1.0e-6;
+    const double wrapTo = region ? regionStart : 0.0;
+
     // ---- Fruit Arranger (6.7.12): while its song plays it says where in the
     // pattern we are (2 + beats; 1: silent); stopped (0), the roll is its own
     // again, stopped at the start
@@ -456,8 +505,8 @@ int PianoRollModule::midiDriverAdvanceEvents (double sr, MidiDriverEvent* events
         rollCommandPending = false;
         seekRequest.store (-1.0, std::memory_order_release);
         releaseAllActive (events, n, maxEvents);
-        position = 0.0;
-        nextIndex = firstNoteAtOrAfter (0.0);
+        position = wrapTo;                     // (7.0.1: a loop interval's start)
+        nextIndex = firstNoteAtOrAfter (wrapTo);
         listChanged = false;
         wasPlaying = false;
         setParameterByIndex (pPlaying, rollCommandPlays ? 1.0f : 0.0f);
@@ -494,9 +543,12 @@ int PianoRollModule::midiDriverAdvanceEvents (double sr, MidiDriverEvent* events
     if (! songDriven && position >= loopLen)
     {
         releaseAllActive (events, n, maxEvents);
-        position = 0.0;
-        nextIndex = 0;
+        position = wrapTo;
+        nextIndex = firstNoteAtOrAfter (wrapTo);
     }
+
+    // where this pass comes round: the loop interval's end while the playhead is before it
+    const double endBeat = ! songDriven && region && position < regionEnd ? regionEnd : loopLen;
 
     const double windowEnd = songDriven ? songWindowEnd : position + bpm / 60.0 / sr;
 
@@ -510,6 +562,7 @@ int PianoRollModule::midiDriverAdvanceEvents (double sr, MidiDriverEvent* events
         return pair + (f < split ? f / (1.0 + sw) : 0.25 + (f - split) / (1.0 - sw));
     };
     const double posStraight = straight (position), endStraight = straight (windowEnd);
+    const double endLimit = straight (endBeat);   // (the bars' end: the same, it is whole eighths)
 
     // ---- note-offs that are due
     for (int i = 0; i < numActive && n < maxEvents;)
@@ -534,7 +587,7 @@ int PianoRollModule::midiDriverAdvanceEvents (double sr, MidiDriverEvent* events
         while (nextIndex < list.size() && list[nextIndex].start < endStraight)
         {
             const auto& note = list[nextIndex];
-            if (note.start >= loopLen)
+            if (note.start >= endLimit)
             {
                 nextIndex = list.size();   // everything after lies past the loop end
                 break;
@@ -562,7 +615,7 @@ int PianoRollModule::midiDriverAdvanceEvents (double sr, MidiDriverEvent* events
             previewLeft[p] = 0;
 
             events[n++] = { p, note.velocity, true };
-            activeEnd[p] = juce::jmin (note.start + note.length, loopLen);
+            activeEnd[p] = juce::jmin (note.start + note.length, endLimit);
             activeList[numActive++] = p;
             ++nextIndex;
         }
@@ -576,21 +629,21 @@ int PianoRollModule::midiDriverAdvanceEvents (double sr, MidiDriverEvent* events
         return n;
     }
 
-    // ---- end of the loop
-    if (position >= loopLen)
+    // ---- end of the loop (the loop interval's end, or the bars')
+    if (position >= endBeat)
     {
         releaseAllActive (events, n, maxEvents);   // notes are cut at the loop end
-        nextIndex = 0;
+        nextIndex = firstNoteAtOrAfter (straight (wrapTo));
 
         if (param (pLoop) < 0.5f)
         {
-            position -= loopLen;                   // keep the fractional overshoot
-            if (position >= loopLen)
-                position = 0.0;
+            position = wrapTo + (position - endBeat);   // keep the fractional overshoot
+            if (position >= (region ? regionEnd : loopLen))
+                position = wrapTo;
         }
         else
         {
-            position = 0.0;                        // "Once": stop and rewind
+            position = wrapTo;                     // "Once": stop and rewind
             wasPlaying = false;
             setParameterByIndex (pPlaying, 0.0f);   // no string lookup on the audio thread
         }
@@ -1045,6 +1098,103 @@ public:
     }
 
     int numSelected() const { return (int) selectedIndices().size(); }
+    bool isFollowing() const { return follow; }
+
+    //=== copy, paste, duplicate (7.0.1) ======================================
+    // The clipboard is every roll's (copy in one, paste in another): the notes
+    // with their starts counted from the first one's.
+    static std::vector<PianoRollNote>& clipboard()
+    {
+        static std::vector<PianoRollNote> notes;
+        return notes;
+    }
+    bool canPaste() const { return ! clipboard().empty(); }
+
+    void copySelected()
+    {
+        auto* m = roll();
+        if (m == nullptr)
+            return;
+        const auto idx = selectedIndices();
+        if (idx.empty())
+            return;
+        const auto& list = m->getNotes();
+        double first = 1.0e12;
+        for (int i : idx) first = juce::jmin (first, list[(size_t) i].start);
+        auto& c = clipboard();
+        c.clear();
+        for (int i : idx)
+        {
+            auto n = list[(size_t) i];
+            n.start -= first;
+            c.push_back (n);
+        }
+    }
+
+    // the clipboard at the grid step at (or right before) the playhead
+    void pasteAtPlayhead()
+    {
+        auto* m = roll();
+        if (m == nullptr || clipboard().empty())
+            return;
+        const double g = m->gridBeats();
+        insertNotes (clipboard(), std::floor (m->getPlayheadBeats() / g + 1.0e-9) * g);
+    }
+
+    // the selection once more, right after itself (its length on the grid)
+    void duplicateSelected()
+    {
+        auto* m = roll();
+        if (m == nullptr)
+            return;
+        const auto idx = selectedIndices();
+        if (idx.empty())
+            return;
+        const auto& list = m->getNotes();
+        double first = 1.0e12, last = 0.0;
+        for (int i : idx)
+        {
+            first = juce::jmin (first, list[(size_t) i].start);
+            last = juce::jmax (last, list[(size_t) i].start + list[(size_t) i].length);
+        }
+        std::vector<PianoRollNote> rel;
+        for (int i : idx)
+        {
+            auto n = list[(size_t) i];
+            n.start -= first;
+            rel.push_back (n);
+        }
+        const double g = m->gridBeats();
+        const double span = juce::jmax (g, std::ceil ((last - first) / g - 1.0e-9) * g);
+        insertNotes (rel, first + span);
+    }
+
+    // notes (starts counted from 0) put in at a beat - one Undo step - and selected
+    void insertNotes (const std::vector<PianoRollNote>& rel, double at)
+    {
+        auto* m = roll();
+        if (m == nullptr || rel.empty())
+            return;
+        const double maxBeat = PianoRollModule::kMaxBars * PianoRollModule::kBeatsPerBar;
+        m->pushUndo();
+        auto list = m->getNotes();
+        std::vector<PianoRollNote> added;
+        for (auto n : rel)
+        {
+            n.start += juce::jmax (0.0, at);
+            if (n.start >= maxBeat)
+                continue;
+            n.length = juce::jlimit (1.0 / 64.0, maxBeat - n.start, n.length);   // (as the roll keeps it)
+            list.push_back (n);
+            added.push_back (n);
+        }
+        m->setNotes (std::move (list));
+        group = added;
+        selected = -1;
+        if (! group.empty() && onSelectionChanged)
+            onSelectionChanged (group.front().velocity);
+        repaint();
+    }
 
     //=== painting ============================================================
     void paint (juce::Graphics& g) override
@@ -1072,6 +1222,12 @@ public:
             const float y = (float) yForPitch (p);
             g.setColour (isBlackKey (p) ? pal.blackKeyRow : pal.whiteKeyRow);
             g.fillRect (juce::Rectangle<float> ((float) keyW, y, (float) (area.getWidth() - keyW), (float) rowH));
+            // (7.0.3) a key the scale leaves out: its row darker
+            if (! aquanode::rollscale::allows (m->scaleType(), m->scaleRoot(), p))
+            {
+                g.setColour (juce::Colours::black.withAlpha (0.32f));
+                g.fillRect (juce::Rectangle<float> ((float) keyW, y, (float) (area.getWidth() - keyW), (float) rowH));
+            }
             g.setColour (juce::Colours::white.withAlpha (p % 12 == 0 ? 0.14f : 0.04f));
             g.drawHorizontalLine ((int) (y + rowH), (float) keyW, (float) area.getWidth());
         }
@@ -1106,6 +1262,22 @@ public:
                 if (endX >= keyW)
                     g.drawVerticalLine ((int) endX, 0.0f, (float) area.getHeight());
             }
+        }
+
+        // ---- the loop interval (7.0.1): a tint over its bars, its edges marked
+        if (m->hasLoopRegion())
+        {
+            const float xs = (float) xForBeat (m->loopRegionStart()), xe = (float) xForBeat (m->loopRegionEnd());
+            const float x0 = juce::jmax ((float) keyW, xs), x1 = juce::jmin ((float) area.getWidth(), xe);
+            if (x1 > x0)
+            {
+                g.setColour (pal.accent.withAlpha (0.07f));
+                g.fillRect (juce::Rectangle<float> (x0, (float) gridTop, x1 - x0, (float) (area.getHeight() - gridTop)));
+            }
+            g.setColour (pal.accent.withAlpha (0.5f));
+            for (float x : { xs, xe })
+                if (x >= keyW && x <= area.getWidth())
+                    g.drawVerticalLine ((int) x, (float) gridTop, (float) area.getHeight());
         }
 
         // ---- notes
@@ -1173,6 +1345,20 @@ public:
         // ---- ruler
         g.setColour (pal.ruler);
         g.fillRect (0, 0, area.getWidth(), rulerH);
+        if (m->hasLoopRegion())   // (7.0.1) the loop interval on it, its ends as handles
+        {
+            const float xs = (float) xForBeat (m->loopRegionStart()), xe = (float) xForBeat (m->loopRegionEnd());
+            const float x0 = juce::jmax ((float) keyW, xs), x1 = juce::jmin ((float) area.getWidth(), xe);
+            if (x1 > x0)
+            {
+                g.setColour (pal.accent.withAlpha (0.42f));
+                g.fillRoundedRectangle (juce::Rectangle<float> (x0, 2.0f, x1 - x0, (float) rulerH - 4.0f), 3.0f);
+            }
+            g.setColour (pal.accent.brighter (0.4f));
+            for (float x : { xs, xe })
+                if (x >= keyW && x <= area.getWidth())
+                    g.fillRect (juce::Rectangle<float> (x - 1.5f, 2.0f, 3.0f, (float) rulerH - 4.0f));
+        }
         g.setFont (juce::Font (juce::FontOptions (11.0f)));
         const int barStep = juce::jmax (1, (int) std::ceil (36.0 / (pxPerBeat * PianoRollModule::kBeatsPerBar)));
         for (int bar = (int) (scrollBeats / PianoRollModule::kBeatsPerBar); ; bar += 1)
@@ -1238,9 +1424,10 @@ public:
             g.setFont (juce::Font (juce::FontOptions (14.0f)));
             g.drawFittedText ("Tap to add a note  -  drag empty space to slide around\n"
                               "drag a note to move it, its right edge to stretch it\n"
-                              "tap twice (or right-click) a note to delete it  -  click the ruler to jump",
+                              "tap twice (or right-click) a note to delete it  -  click the ruler to jump\n"
+                              "drag along the ruler for a loop interval (tap it twice to remove it)",
                               area.withTrimmedLeft (keyW).withTrimmedTop (rulerH).reduced (20),
-                              juce::Justification::centred, 4);
+                              juce::Justification::centred, 5);
         }
     }
 
@@ -1260,8 +1447,30 @@ public:
 
         if (e.position.y < rulerH && e.position.x >= keyW)
         {
-            dragMode = DragMode::seek;
-            m->seek (snapToGrid (juce::jmax (0.0, beatAtX (e.position.x))));
+            // (7.0.1) the ruler: a tap jumps there; a drag draws a loop interval - its
+            // edges move its ends, a drag inside moves it, two taps on it remove it
+            downBeat = juce::jmax (0.0, beatAtX (e.position.x));
+            loopDownStart = m->loopRegionStart();
+            loopDownEnd = m->loopRegionEnd();
+            dragMode = DragMode::rulerNew;
+            if (m->hasLoopRegion())
+            {
+                const float xs = (float) xForBeat (loopDownStart), xe = (float) xForBeat (loopDownEnd);
+                const float ds = std::abs (e.position.x - xs), de = std::abs (e.position.x - xe);
+                const bool inside = e.position.x > xs && e.position.x < xe;
+                const bool onEdge = juce::jmin (ds, de) <= loopEdgeTolerance();
+                if (e.getNumberOfClicks() >= 2 && (inside || onEdge))
+                {
+                    m->clearLoopRegion();
+                    dragMode = DragMode::none;
+                    repaint();
+                    return;
+                }
+                if (onEdge)
+                    dragMode = ds <= de ? DragMode::loopStartEdge : DragMode::loopEndEdge;
+                else if (inside)
+                    dragMode = DragMode::loopMove;
+            }
             return;
         }
 
@@ -1360,6 +1569,53 @@ public:
                 m->seek (snapToGrid (juce::jmax (0.0, beatAtX (e.position.x))));
                 break;
 
+            // (7.0.1) the loop interval, on the grid's steps
+            case DragMode::rulerNew:
+            {
+                if (! moved)
+                    break;
+                const double g = m->gridBeats(), maxB = m->loopLengthBeats();
+                double a = juce::jlimit (0.0, maxB, snapToGrid (downBeat));
+                double b = juce::jlimit (0.0, maxB, snapToGrid (juce::jmax (0.0, beatAtX (e.position.x))));
+                if (b < a)
+                    std::swap (a, b);
+                if (b - a < g - 1.0e-9)
+                {
+                    b = juce::jmin (maxB, a + g);
+                    a = juce::jmax (0.0, b - g);
+                }
+                m->setLoopRegion (a, b);
+                repaint();
+                break;
+            }
+            case DragMode::loopStartEdge:
+            {
+                const double g = m->gridBeats();
+                const double start = juce::jlimit (0.0, juce::jmax (0.0, loopDownEnd - g), snapToGrid (beatAtX (e.position.x)));
+                m->setLoopRegion (start, loopDownEnd);
+                repaint();
+                break;
+            }
+            case DragMode::loopEndEdge:
+            {
+                const double g = m->gridBeats(), maxB = m->loopLengthBeats();
+                const double end = juce::jlimit (juce::jmin (maxB, loopDownStart + g), maxB, snapToGrid (beatAtX (e.position.x)));
+                m->setLoopRegion (loopDownStart, end);
+                repaint();
+                break;
+            }
+            case DragMode::loopMove:
+            {
+                if (! moved)
+                    break;
+                const double len = loopDownEnd - loopDownStart;
+                const double start = juce::jlimit (0.0, juce::jmax (0.0, m->loopLengthBeats() - len),
+                                                   snapToGrid (loopDownStart + beatAtX (e.position.x) - downBeat));
+                m->setLoopRegion (start, start + len);
+                repaint();
+                break;
+            }
+
             case DragMode::keys:
             {
                 const int p = pitchAtY (e.position.y);
@@ -1389,7 +1645,7 @@ public:
                 const double delta = beatAtX (e.position.x) - downBeat;
                 changed.start = e.mods.isAltDown() ? juce::jmax (0.0, dragOriginal.start + delta)
                                                    : juce::jmax (0.0, snapToGrid (dragOriginal.start + delta));
-                changed.pitch = juce::jlimit (0, 127, dragOriginal.pitch + pitchAtY (e.position.y) - downPitch);
+                changed.pitch = m->snapToScale (juce::jlimit (0, 127, dragOriginal.pitch + pitchAtY (e.position.y) - downPitch));
                 const bool pitchChanged = changed.pitch != currentDragged().pitch;
                 replaceSelected (changed);
                 if (pitchChanged)
@@ -1461,6 +1717,8 @@ public:
             repaint();
             return;
         }
+        if (m != nullptr && (dragMode == DragMode::rulerNew || dragMode == DragMode::loopMove) && ! moved)
+            m->seek (snapToGrid (downBeat));   // a tap on the ruler: jump there
         if (m != nullptr && dragMode == DragMode::groupMove && ! moved && toggleOutOnTap && (selectMode || e.mods.isShiftDown()))
         {
             // a tap on a selected note in Select: out of the selection
@@ -1473,7 +1731,7 @@ public:
             // a tap on empty grid: new note, snapped, at the last used length
             PianoRollNote n;
             n.start = juce::jmax (0.0, std::floor (beatAtX (e.position.x) / m->gridBeats() + 1.0e-9) * m->gridBeats());
-            n.pitch = pitchAtY (e.position.y);
+            n.pitch = m->snapToScale (pitchAtY (e.position.y));   // (7.0.3: on the scale)
             n.length = lastLength;
             n.velocity = newVelocity();
 
@@ -1491,6 +1749,21 @@ public:
 
         dragMode = DragMode::none;
         repaint();
+    }
+
+    // (7.0.1) over a loop interval's edge on the ruler: the sideways cursor
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        auto* m = roll();
+        auto cursor = juce::MouseCursor::NormalCursor;
+        if (m != nullptr && m->hasLoopRegion() && e.position.y < rulerH && e.position.x >= keyW)
+        {
+            const float ds = std::abs (e.position.x - (float) xForBeat (m->loopRegionStart()));
+            const float de = std::abs (e.position.x - (float) xForBeat (m->loopRegionEnd()));
+            if (juce::jmin (ds, de) <= loopEdgeTolerance())
+                cursor = juce::MouseCursor::LeftRightResizeCursor;
+        }
+        setMouseCursor (cursor);
     }
 
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
@@ -1543,6 +1816,21 @@ public:
             selectAll();
             return true;
         }
+        if (k == juce::KeyPress ('c', juce::ModifierKeys::commandModifier, 0))
+        {
+            copySelected();
+            return true;
+        }
+        if (k == juce::KeyPress ('v', juce::ModifierKeys::commandModifier, 0))
+        {
+            pasteAtPlayhead();
+            return true;
+        }
+        if (k == juce::KeyPress ('d', juce::ModifierKeys::commandModifier, 0))
+        {
+            duplicateSelected();
+            return true;
+        }
         if (k == juce::KeyPress::escapeKey)
         {
             clearSelection();
@@ -1559,7 +1847,18 @@ public:
     void resized() override { clampView(); }
 
 private:
-    enum class DragMode { none, panOrTap, move, resize, seek, keys, box, groupMove };
+    enum class DragMode { none, panOrTap, move, resize, seek, keys, box, groupMove,
+                          rulerNew, loopStartEdge, loopEndEdge, loopMove };   // (7.0.1: the loop interval)
+
+    // how near a loop interval's edge a press takes the edge
+    static float loopEdgeTolerance()
+    {
+       #if JUCE_ANDROID
+        return 14.0f;
+       #else
+        return 7.0f;
+       #endif
+    }
 
     static bool same (const PianoRollNote& a, const PianoRollNote& b)
     {
@@ -1757,11 +2056,38 @@ private:
     int lastPreviewPitch { -1 };
     double lastLength { 0.5 };
     int seenEditCounter { -1 };
+    double loopDownStart { 0.0 }, loopDownEnd { 0.0 };   // the loop interval as the press found it
 };
 
 //==============================================================================
 // The panel living inside the module card: toolbar + the grid + a resize grip
 //==============================================================================
+// A top-bar button that opens a menu (7.0.1): a small arrow on it, so it reads
+// as a dropdown
+namespace
+{
+struct RollMenuButton : public juce::TextButton
+{
+    using juce::TextButton::TextButton;
+
+    void paintButton (juce::Graphics& g, bool highlighted, bool down) override
+    {
+        juce::TextButton::paintButton (g, highlighted, down);
+        const float s = juce::jlimit (2.5f, 4.0f, (float) getHeight() * 0.16f);
+        const float cx = (float) getWidth() - 9.0f, cy = (float) getHeight() * 0.5f + 0.5f;
+        juce::Path arrow;
+        arrow.addTriangle (cx - s, cy - s * 0.55f, cx + s, cy - s * 0.55f, cx, cy + s * 0.6f);
+        g.setColour (findColour (getToggleState() ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId)
+                         .withMultipliedAlpha (isEnabled() ? 0.85f : 0.35f));
+        g.fillPath (arrow);
+    }
+};
+}
+
+// (7.0.1) The top bar: the transport and what is set most often as they were,
+// everything else in dropdowns that say what they hold - Clock, Loop / Once
+// and Grid show their choice, Edit, View and MIDI open menus. (7.0.2: the
+// zoom buttons H- H+ V- V+ always on the bar, beside View)
 class PianoRollPanel : public juce::Component,
                        public aquanode::ExtraContentParamListener,
                        private juce::Timer
@@ -1769,42 +2095,37 @@ class PianoRollPanel : public juce::Component,
 public:
     explicit PianoRollPanel (PianoRollModule& m) : module (&m), grid (m)
     {
-        for (auto* b : { &selectButton, &selectAllButton, &clearButton })
+        for (auto* b : { &playButton, &rewindButton, &allButton, &undoButton,
+                         static_cast<juce::TextButton*> (&editMenuButton), static_cast<juce::TextButton*> (&viewMenuButton),
+                         &zoomOutButton, &zoomInButton, &rowsOutButton, &rowsInButton,
+                         static_cast<juce::TextButton*> (&scaleMenuButton),
+                         static_cast<juce::TextButton*> (&midiMenuButton) })
         {
             styleButton (*b);
             addAndMakeVisible (*b);
         }
-        selectButton.setClickingTogglesState (true);
-        selectButton.setTooltip ("Select several notes: tap notes to add or remove them, drag a box around notes; "
-                                 "then drag one to move them all, Delete removes them (Shift does the same without this)");
-        selectButton.onClick = [this] { grid.setSelectMode (selectButton.getToggleState()); };
-        selectAllButton.setTooltip ("Select every note (Ctrl+A)");
-        selectAllButton.onClick = [this] { grid.selectAll(); };
-        clearButton.setTooltip ("Delete every note of this roll (Undo brings them back)");
-        clearButton.onClick = [this] { grid.clearAll(); };
-        for (auto* b : { &playButton, &rewindButton, &allButton, &hostButton, &loopButton, &undoButton, &fitButton,
-                         &zoomOutButton, &zoomInButton, &rowsOutButton, &rowsInButton, &followButton,
-                         &importButton, &exportButton })
-        {
-            styleButton (*b);
-            addAndMakeVisible (*b);
-        }
+        // (7.0.3) Scale Lock
+        scaleMenuButton.setTooltip ("Scale Lock: a root and a scale - every note goes to its nearest note of the scale "
+                                    "(exactly between two: the lower), and drawn or moved notes land on it");
+        scaleMenuButton.onClick = [this] { showScaleMenu(); };
 
-        hostButton.setClickingTogglesState (true);
-        loopButton.setClickingTogglesState (true);
-        followButton.setClickingTogglesState (true);
+        zoomOutButton.setTooltip ("Zoom out in time (narrower)");
+        zoomInButton.setTooltip ("Zoom in in time (wider)");
+        rowsOutButton.setTooltip ("Smaller rows");
+        rowsInButton.setTooltip ("Taller rows");
+        zoomOutButton.onClick = [this] { grid.zoomHorizontally (1.0 / 1.4, (float) grid.getWidth() * 0.5f); };
+        zoomInButton.onClick  = [this] { grid.zoomHorizontally (1.4, (float) grid.getWidth() * 0.5f); };
+        rowsOutButton.onClick = [this] { grid.zoomVertically (1.0 / 1.25); };
+        rowsInButton.onClick  = [this] { grid.zoomVertically (1.25); };
 
         playButton.setTooltip ("Play / Pause (Space)");
+        rewindButton.setTooltip ("Back to the start (of the loop interval, when there is one)");
         allButton.setTooltip ("Every Piano Roll of the patch at once, from the start: Play All starts them together, "
                               "Stop All stops them and takes them back to the start");
-        hostButton.setTooltip ("Lock to the DAW's tempo (keeps its own tempo when there is no host)");
-        loopButton.setTooltip ("Loop the bars, or play them once and stop");
-        fitButton.setTooltip ("Fit the whole loop into view");
-        followButton.setTooltip ("Scroll along with the playhead");
-        zoomOutButton.setTooltip ("Zoom out in time");
-        zoomInButton.setTooltip ("Zoom in in time");
-        rowsOutButton.setTooltip ("Smaller note rows");
-        rowsInButton.setTooltip ("Taller note rows");
+        undoButton.setTooltip ("Undo the last edit (Ctrl+Z)");
+        editMenuButton.setTooltip ("Undo, Select Mode, Select All, Copy, Paste, Duplicate, Delete, Clear, the loop interval");
+        viewMenuButton.setTooltip ("Fit the loop into view, Follow the playhead");
+        midiMenuButton.setTooltip ("Import or export a .mid file");
 
         playButton.onClick = [this] { if (auto* r = roll()) r->setPlaying (! r->isPlaying()); refreshButtons(); };
         styleButton (recButton);
@@ -1828,26 +2149,10 @@ public:
                 r->playAllRolls (! (r->anyRollPlaying != nullptr && r->anyRollPlaying()));
             refreshAllButton();
         };
-        hostButton.onClick = [this]
-        {
-            if (auto* r = roll())
-                r->setParameter ("sync", hostButton.getToggleState() ? 1.0f : 0.0f);
-        };
-        loopButton.onClick = [this]
-        {
-            if (auto* r = roll())
-                r->setParameter ("loop", loopButton.getToggleState() ? 1.0f : 0.0f);
-            refreshButtons();
-        };
         undoButton.onClick = [this] { if (auto* r = roll()) r->undo(); };
-        fitButton.onClick = [this] { grid.fitLoop(); };
-        zoomOutButton.onClick = [this] { grid.zoomHorizontally (1.0 / 1.4, (float) grid.getWidth() * 0.5f); };
-        zoomInButton.onClick = [this] { grid.zoomHorizontally (1.4, (float) grid.getWidth() * 0.5f); };
-        rowsOutButton.onClick = [this] { grid.zoomVertically (1.0 / 1.25); };
-        rowsInButton.onClick = [this] { grid.zoomVertically (1.25); };
-        followButton.onClick = [this] { grid.setFollowPlayhead (followButton.getToggleState()); };
-        importButton.onClick = [this] { if (auto* r = roll()) r->chooseAndImportMidi(); };
-        exportButton.onClick = [this] { if (auto* r = roll()) r->chooseAndExportMidi(); };
+        editMenuButton.onClick = [this] { showEditMenu(); };
+        viewMenuButton.onClick = [this] { showViewMenu(); };
+        midiMenuButton.onClick = [this] { showMidiMenu(); };
 
         auto setupBar = [this] (juce::Slider& s, double lo, double hi, double step, const juce::String& suffix)
         {
@@ -1865,6 +2170,9 @@ public:
         setupBar (barsSlider, 1.0, PianoRollModule::kMaxBars, 1.0, " bars");
         setupBar (velSlider, 1.0, 127.0, 1.0, " vel");
         setupBar (swingSlider, 0.0, 100.0, 1.0, "% swing");
+        tempoSlider.setTooltip ("Its own tempo (drag, or double-click for 120)");
+        barsSlider.setTooltip ("How many bars the roll has");
+        velSlider.setTooltip ("Velocity of new notes - and of the selected ones");
         swingSlider.setDoubleClickReturnValue (true, 0.0);
         swingSlider.setTooltip ("Swing: the second sixteenth of every pair comes later (0 % straight, 100 % at three to one)");
         swingSlider.onValueChange = [this]
@@ -1898,13 +2206,36 @@ public:
             velSlider.setValue (juce::jlimit (1.0, 127.0, (double) std::round (v * 127.0f)), juce::sendNotificationSync);
         };
 
-        gridCombo.addItemList (PianoRollModule::gridChoices(), 1);
+        // the dropdowns that show their choice
+        clockBox.addItemList ({ "Own Tempo", "Host Tempo" }, 1);
+        clockBox.setTooltip ("Clock: its own tempo, or locked to the DAW's (it keeps its own when there is none)");
+        clockBox.onChange = [this]
+        {
+            if (auto* r = roll())
+                r->setParameter ("sync", clockBox.getSelectedItemIndex() == 1 ? 1.0f : 0.0f);
+            refreshButtons();
+        };
+        loopBox.addItemList ({ "Loop", "Once" }, 1);
+        loopBox.setTooltip ("Loop the bars (or the loop interval), or play them once and stop");
+        loopBox.onChange = [this]
+        {
+            if (auto* r = roll())
+                r->setParameter ("loop", loopBox.getSelectedItemIndex() == 1 ? 1.0f : 0.0f);
+            refreshButtons();
+        };
+        {
+            int id = 1;
+            for (const auto& c : PianoRollModule::gridChoices())
+                gridCombo.addItem ("Grid " + c, id++);
+        }
+        gridCombo.setTooltip ("The grid notes and the loop interval snap to");
         gridCombo.onChange = [this]
         {
             if (auto* r = roll())
                 r->setParameter ("grid", (float) gridCombo.getSelectedItemIndex());
         };
-        addAndMakeVisible (gridCombo);
+        for (auto* c : { &clockBox, &loopBox, &gridCombo })
+            addAndMakeVisible (*c);
 
         statusLabel.setColour (juce::Label::textColourId, juce::Colours::white.withAlpha (0.65f));
         statusLabel.setFont (juce::Font (juce::FontOptions (12.0f)));
@@ -1926,11 +2257,11 @@ public:
         // the toolbar wraps onto as many rows as the card's width needs
         struct Item { juce::Component* c; int w; };
         const Item items[] = {
-            { &playButton, 54 }, { &recButton, 40 }, { &rewindButton, 28 }, { &allButton, 64 }, { &tempoSlider, 84 }, { &hostButton, 44 },
-            { &barsSlider, 70 }, { &loopButton, 48 }, { &gridCombo, 64 }, { &velSlider, 66 }, { &swingSlider, 86 },
-            { &undoButton, 44 }, { &selectButton, 54 }, { &selectAllButton, 34 }, { &clearButton, 46 }, { &fitButton, 32 }, { &zoomOutButton, 30 }, { &zoomInButton, 30 },
-            { &rowsOutButton, 30 }, { &rowsInButton, 30 }, { &followButton, 50 },
-            { &importButton, 50 }, { &exportButton, 50 }, { &statusLabel, 170 }
+            { &playButton, 54 }, { &recButton, 40 }, { &rewindButton, 46 }, { &allButton, 64 }, { &tempoSlider, 84 }, { &clockBox, 108 },
+            { &barsSlider, 72 }, { &loopBox, 66 }, { &gridCombo, 90 }, { &velSlider, 66 }, { &swingSlider, 86 },
+            { &undoButton, 48 }, { &editMenuButton, 60 }, { &viewMenuButton, 62 },
+            { &zoomOutButton, 30 }, { &zoomInButton, 30 }, { &rowsOutButton, 30 }, { &rowsInButton, 30 },
+            { &scaleMenuButton, 86 }, { &midiMenuButton, 60 }, { &statusLabel, 170 }
         };
 
         constexpr int rowH = 24, gap = 3;
@@ -1941,7 +2272,8 @@ public:
         {
             const bool flexible = it.c == &statusLabel;   // shrinks into what is left
             const int w = flexible ? juce::jmax (80, juce::jmin (it.w, right - x)) : it.w;
-            if (x + w > right && x > area.getX())
+            const int need = it.c == &zoomOutButton ? 4 * w + 3 * gap : w;   // (7.0.2: H- H+ V- V+ wrap together)
+            if (x + need > right && x > area.getX())
             {
                 x = area.getX();
                 y += rowH + gap;
@@ -2015,6 +2347,129 @@ private:
 
     PianoRollModule* roll() const { return dynamic_cast<PianoRollModule*> (module.get()); }
 
+    //=== the menus ============================================================
+    static void addMenuItem (juce::PopupMenu& m, int id, const juce::String& text, bool enabled, bool ticked = false,
+                             const juce::String& shortcut = {})
+    {
+        juce::PopupMenu::Item item (text);
+        item.setID (id).setEnabled (enabled).setTicked (ticked);
+       #if ! JUCE_ANDROID
+        item.shortcutKeyDescription = shortcut;
+       #else
+        juce::ignoreUnused (shortcut);
+       #endif
+        m.addItem (std::move (item));
+    }
+
+    void showEditMenu()
+    {
+        auto* r = roll();
+        if (r == nullptr)
+            return;
+        const int sel = grid.numSelected();
+        juce::PopupMenu m;
+        addMenuItem (m, 1, "Undo", r->canUndo(), false, "Ctrl+Z");
+        m.addSeparator();
+        addMenuItem (m, 2, "Select Mode (tap notes, drag a box)", true, grid.isSelectMode(), "Shift");
+        addMenuItem (m, 3, "Select All", ! r->getNotes().empty(), false, "Ctrl+A");
+        addMenuItem (m, 4, "Select None", sel > 0, false, "Esc");
+        m.addSeparator();
+        addMenuItem (m, 5, "Copy", sel > 0, false, "Ctrl+C");
+        addMenuItem (m, 6, "Paste at the Playhead", grid.canPaste(), false, "Ctrl+V");
+        addMenuItem (m, 7, "Duplicate", sel > 0, false, "Ctrl+D");
+        m.addSeparator();
+        addMenuItem (m, 8, "Delete Selected", sel > 0, false, "Del");
+        addMenuItem (m, 9, "Clear All Notes", ! r->getNotes().empty());
+        m.addSeparator();
+        addMenuItem (m, 10, "Remove the Loop Interval", r->hasLoopRegion());
+        juce::Component::SafePointer<PianoRollPanel> safe (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&editMenuButton), [safe] (int result)
+        {
+            auto* self = safe.getComponent();
+            if (self == nullptr || result == 0)
+                return;
+            auto* rr = self->roll();
+            auto& gr = self->grid;
+            switch (result)
+            {
+                case 1:  if (rr != nullptr) rr->undo(); break;
+                case 2:  gr.setSelectMode (! gr.isSelectMode()); break;
+                case 3:  gr.selectAll(); break;
+                case 4:  gr.clearSelection(); break;
+                case 5:  gr.copySelected(); break;
+                case 6:  gr.pasteAtPlayhead(); break;
+                case 7:  gr.duplicateSelected(); break;
+                case 8:  gr.deleteSelected(); break;
+                case 9:  gr.clearAll(); break;
+                case 10: if (rr != nullptr) rr->clearLoopRegion(); break;
+                default: break;
+            }
+            self->refreshButtons();
+            gr.repaint();
+        });
+    }
+
+    void showViewMenu()
+    {
+        juce::PopupMenu m;
+        addMenuItem (m, 1, "Fit the Loop into View", true);
+        addMenuItem (m, 6, "Follow the Playhead", true, grid.isFollowing());   // (the zooms: H- H+ V- V+ on the bar)
+        juce::Component::SafePointer<PianoRollPanel> safe (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&viewMenuButton), [safe] (int result)
+        {
+            auto* self = safe.getComponent();
+            if (self == nullptr)
+                return;
+            auto& gr = self->grid;
+            switch (result)
+            {
+                case 1: gr.fitLoop(); break;
+                case 6: gr.setFollowPlayhead (! gr.isFollowing()); break;
+                default: break;
+            }
+        });
+    }
+
+    // (7.0.3) the Scale dropdown: Off, the root, the scale
+    void showScaleMenu()
+    {
+        auto* r = roll();
+        if (r == nullptr) return;
+        juce::PopupMenu m;
+        aquanode::rollscale::fillMenu (m, r->scaleType(), r->scaleRoot());
+        juce::Component::SafePointer<PianoRollPanel> safe (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&scaleMenuButton), [safe] (int result)
+        {
+            auto* self = safe.getComponent();
+            auto* r = self != nullptr ? self->roll() : nullptr;
+            if (r == nullptr || result <= 0) return;
+            namespace rs = aquanode::rollscale;
+            if (result == rs::kOffId) r->setScale (0, r->scaleRoot());
+            else if (result >= rs::kTypeBase) r->setScale (result - rs::kTypeBase, r->scaleRoot());
+            else if (result >= rs::kRootBase)
+                r->setScale (rs::isOn (r->scaleType()) ? r->scaleType() : 1, result - rs::kRootBase);   // (a root alone: its Major)
+            self->refreshButtons();
+            self->grid.repaint();
+        });
+    }
+
+    void showMidiMenu()
+    {
+        juce::PopupMenu m;
+        addMenuItem (m, 1, "Import a MIDI File...", true);
+        addMenuItem (m, 2, "Export as a MIDI File...", true);
+        juce::Component::SafePointer<PianoRollPanel> safe (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&midiMenuButton), [safe] (int result)
+        {
+            if (auto* self = safe.getComponent())
+                if (auto* r = self->roll())
+                {
+                    if (result == 1) r->chooseAndImportMidi();
+                    if (result == 2) r->chooseAndExportMidi();
+                }
+        });
+    }
+
     void resizeTo (juce::Point<int> bottomRight)
     {
         auto* r = roll();
@@ -2048,8 +2503,8 @@ private:
         if (! velSlider.isMouseButtonDown() && ! settingVelFromSelection)
             velSlider.setValue (r->getParameter ("newVel"), juce::dontSendNotification);
         gridCombo.setSelectedItemIndex ((int) std::lround (r->getParameter ("grid")), juce::dontSendNotification);
-        hostButton.setToggleState (r->wantsHostTempo(), juce::dontSendNotification);
-        loopButton.setToggleState (r->getParameter ("loop") > 0.5f, juce::dontSendNotification);
+        clockBox.setSelectedItemIndex (r->wantsHostTempo() ? 1 : 0, juce::dontSendNotification);
+        loopBox.setSelectedItemIndex (r->getParameter ("loop") > 0.5f ? 1 : 0, juce::dontSendNotification);
         refreshButtons();
     }
 
@@ -2064,9 +2519,12 @@ private:
         playButton.setToggleState (song || r->isPlaying(), juce::dontSendNotification);
         playButton.setEnabled (! song);
         recButton.setToggleState (r->isRecording(), juce::dontSendNotification);
-        loopButton.setButtonText (r->getParameter ("loop") > 0.5f ? "Once" : "Loop");
         undoButton.setEnabled (r->canUndo());
         tempoSlider.setEnabled (! (r->wantsHostTempo() && r->isHostTempoAvailable()));
+        editMenuButton.setToggleState (grid.isSelectMode(), juce::dontSendNotification);   // (lit while Select Mode is on)
+        // (7.0.3) the scale, lit while one is chosen
+        scaleMenuButton.setButtonText (aquanode::rollscale::label (r->scaleType(), r->scaleRoot()));
+        scaleMenuButton.setToggleState (aquanode::rollscale::isOn (r->scaleType()), juce::dontSendNotification);
     }
 
     // "Stop All" while any Piano Roll plays, else "Play All"
@@ -2103,13 +2561,12 @@ private:
     ResizeGrip grip;
 
     juce::TextButton recButton { "Rec" };
-    juce::TextButton playButton { "Play" }, rewindButton { "|<" }, allButton { "Play All" }, hostButton { "Host" }, loopButton { "Loop" },
-                     undoButton { "Undo" }, fitButton { "Fit" }, zoomOutButton { "H-" }, zoomInButton { "H+" },
-                     rowsOutButton { "V-" }, rowsInButton { "V+" }, followButton { "Follow" },
-                     importButton { "Import" }, exportButton { "Export" },
-                     selectButton { "Select" }, selectAllButton { "All" }, clearButton { "Clear" };
+    juce::TextButton playButton { "Play" }, rewindButton { "Start" }, allButton { "Play All" }, undoButton { "Undo" };
+    juce::TextButton zoomOutButton { "H-" }, zoomInButton { "H+" }, rowsOutButton { "V-" }, rowsInButton { "V+" };
+    RollMenuButton editMenuButton { "Edit" }, viewMenuButton { "View" }, midiMenuButton { "MIDI" };
+    RollMenuButton scaleMenuButton { "Scale" };   // (7.0.3)
     juce::Slider tempoSlider, barsSlider, velSlider, swingSlider;
-    juce::ComboBox gridCombo;
+    juce::ComboBox clockBox, loopBox, gridCombo;
     juce::Label statusLabel;
     bool settingVelFromSelection { false };
     bool fittedOnce { false };
@@ -2131,7 +2588,11 @@ static ModuleDescriptor pianoRollDescriptor()
         "A looping note sequencer you draw into, right in the card: time on x axis, pitch on y; drag the "
         "corner grip to make it bigger. Import/Export to read and write .mid files. Its MIDI Out feeds any "
         "MIDI In - generators, the drums, a MIDI Add - and like the Arp it replaces the played "
-        "keys there. Host locks to the DAW tempo, and keeps its own tempo when there is none.";
+        "keys there. Host locks to the DAW tempo, and keeps its own tempo when there is none. Drag along "
+        "the ruler for a loop interval (its edges move its ends, a drag inside moves it, two taps remove it). "
+        "Scale locks every note to a root and a scale: notes off it go to its nearest note (exactly between two, "
+        "the lower), and drawn, moved, pasted or recorded notes land on it; Undo gives the notes and the scale "
+        "before back. The keys it leaves out have darker rows.";
     d.section = ModuleSection::Utility;
     d.sidebarOrder = 25;
     d.sockets = {
@@ -2156,7 +2617,13 @@ static ModuleDescriptor pianoRollDescriptor()
         makeRotary ("viewH", "Height", (float) PianoRollModule::kMinHeight, (float) PianoRollModule::kMaxHeight,
                     (float) PianoRollModule::kDefaultHeight, 9, {}, false, 1.0f).hide().noMod(),
         // the second sixteenth of every pair later: 0 straight, 100 three to one
-        makeRotary ("swing", "Swing", 0.0f, 100.0f, 0.0f, 9, "%").hide().noMod()
+        makeRotary ("swing", "Swing", 0.0f, 100.0f, 0.0f, 9, "%").hide().noMod(),
+        // (7.0.1) the loop interval, in beats (none while its end is not past its start): drawn on the ruler
+        makeRotary ("loopStart", "Loop Start", 0.0f, (float) (PianoRollModule::kMaxBars * PianoRollModule::kBeatsPerBar), 0.0f, 9).hide().noMod(),
+        makeRotary ("loopEnd",   "Loop End",   0.0f, (float) (PianoRollModule::kMaxBars * PianoRollModule::kBeatsPerBar), 0.0f, 9).hide().noMod(),
+        // (7.0.3) Scale Lock: the toolbar's Scale dropdown
+        makeCombo  ("scaleType", "Scale",      aquanode::rollscale::typeChoices(), 0, 9, 2).hide().noMod(),
+        makeCombo  ("scaleRoot", "Scale Root", aquanode::rollscale::rootChoices(), 0, 9, 2).hide().noMod()
     };
     return d;
 }

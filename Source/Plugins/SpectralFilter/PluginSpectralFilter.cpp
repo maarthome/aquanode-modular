@@ -1,12 +1,12 @@
 // Spectral Filter, compiled into Aquanode Modular: the plugin's sources (Aquanode
-// Modular's own copy, in Source/PluginSources/spectralfilter) inside namespace
+// Modular's own copy, in Source/Plugins/SpectralFilter/Code) inside namespace
 // aqp_spectralfilter (see PluginPrelude.h), its GUI module and its patch version.
 #include "PluginSpectralFilterConfig.h"
 
 namespace aqp_spectralfilter
 {
-    #include "../../PluginSources/spectralfilter/PluginProcessor.cpp"
-    #include "../../PluginSources/spectralfilter/PluginEditor.cpp"
+    #include "Code/PluginProcessor.cpp"
+    #include "Code/PluginEditor.cpp"
 }
 
 #include "../Host/PluginCatalog.h"

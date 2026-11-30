@@ -26,7 +26,7 @@
 
 namespace aqp_vdx7patch
 {
-    #include "../../PluginSources/virtualdx7/Source/FxChain.h"
+    #include "Code/Source/FxChain.h"
 }
 
 using namespace aquanode;

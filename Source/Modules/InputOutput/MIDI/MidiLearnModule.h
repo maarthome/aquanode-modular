@@ -7,7 +7,7 @@
 // it is learned - a CC, the pitch bend or the pressure - and the screen shows
 // it moving. Patch Mod Out into knobs of any modules: like a Macro, each one
 // follows the control across its WHOLE range (the control at 0 is the knob's
-// minimum, at 127 its maximum), the cable's depth blending between the knob's
+// minimum, at 127 its top), the cable's depth blending between the knob's
 // own setting and the control, a negative depth turning it the other way.
 // Low and High narrow the range the control sweeps (High below Low turns it
 // round); Smooth takes the steps out of a 7-bit controller.

@@ -3,6 +3,7 @@
 // The Patch Mutator strip.
 
 #include "PatchCanvas.h"
+#include "../Engine/StateMorph.h"
 
 //==============================================================================
 // Patch Mutator - interactive evolution over the patch's knob
@@ -36,6 +37,8 @@ private:
     void mutateOnce (float amount);
     void doBreed();
     void doRecall (const Snapshot&, bool exists);
+    void morphTo (float t);        // (7.0.3) A <-> B: every knob that differs, t of the way from A to B
+    void refreshMorph (float t);   // the slider at t, usable once A and B are stored
     float mutateValue (const aquanode::ParamSpec&, float current, float amount);
 
     AquanodeModularAudioProcessor& processor;
@@ -49,8 +52,12 @@ private:
     juce::TextButton recallAButton { "Recall A" };
     juce::TextButton recallBButton { "Recall B" };
     juce::TextButton breedButton   { "Breed AxB" };
+    juce::Slider morphSlider;      // (7.0.3) A <-> B
+    juce::Rectangle<int> morphArea;
 
     Snapshot slotA, slotB;
+    aquanode::statemorph::State morphA, morphB;
+    float morphShown { 0.0f };
     bool hasA { false }, hasB { false };
     std::vector<Snapshot> history;
     juce::Random rng;

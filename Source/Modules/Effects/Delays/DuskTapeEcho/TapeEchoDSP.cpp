@@ -79,7 +79,7 @@ namespace
     // not a tone: band noise centred near 6 Hz, not a harmonic of the loop
     // rate. Modelled as white noise through a resonant band-pass plus a
     // one-pole skirt, so the resulting speed deviation (which differentiates
-    // the delay modulation, i.e. tilts +6 dB/oct) peaks just above 6 Hz and
+    // the delay modulation, i.e. tilts +6 dB/oct) peaks right above 6 Hz and
     // then falls away instead of running flat to Nyquist.
     constexpr float kFlutterNoiseHz    = 6.0f;
     constexpr float kFlutterNoiseQ     = 2.0f;
@@ -483,7 +483,7 @@ void SpringReverb::prepare(double sampleRate, float detune)
         // cymbals. What was WRONG in that note is the claim that "above ~5.7 kHz
         // both are ~-56 dB and inaudible, so the small excess this leaves up
         // there costs nothing". The excess is not small. The reference's spring
-        // runs at a reduced internal rate and its output falls off a CLIFF just
+        // runs at a reduced internal rate and its output falls off a CLIFF right
         // above 5.5 kHz, far steeper than an 18th-order Butterworth, so we sat
         // hot in exactly the band it abandons.
         //
@@ -837,7 +837,7 @@ void TapeEchoDSP::prepare(double sampleRate, int /*maxBlockSize*/)
     // to fall 0 VU -> -20 VU, ~1.0 s to reach 99% on the rise). Correcting that
     // to a 65 ms single pole fixed the numbers and broke the behaviour, because
     // it was validated against a tone step response and never against program
-    // material. Validate any change here on the drum loop, not just a step.
+    // material. Validate any change here on the drum loop, not only a step.
     //
     // Metering only: meterVu is read exclusively to publish recordVu, so no
     // audio sample anywhere in the plugin depends on these constants.
@@ -1189,7 +1189,7 @@ void TapeEchoDSP::refreshBlockRateControls()
             for (auto& ch : channels) ch.trebleShelf.reset();
         bassShelfActive = bassActive;
         trebleShelfActive = trebleActive;
-        // Configure ALL channels (like the age-retune block above), not just the
+        // Configure ALL channels (like the age-retune block above), not only the
         // current numChannels: a later mono→stereo switch without a knob move
         // would otherwise leave channels[1]'s shelves at their passthrough
         // default while channels[0] is shelved — an L/R mismatch.
@@ -1376,7 +1376,7 @@ void TapeEchoDSP::processBlock(const float* const* inputs, float* const* outputs
         const float wetMixGain = std::min(1.0f, 2.0f * mix);
         const float outputVolume = outputVolumeSmoother.next();
         // Hosted output trim is linear in decibels: -20 dB at zero, unity at
-        // midpoint, and +20 dB at maximum.
+        // midpoint, and +20 dB at the top.
         const float outputGain = std::pow(
             10.0f, 2.0f * outputVolume - 1.0f);
         const float driveKnob = driveSmoother.next();
@@ -1549,7 +1549,7 @@ void TapeEchoDSP::processBlock(const float* const* inputs, float* const* outputs
         //
         // The regeneration term was `+ power * loopDrive` and is deliberately
         // gone. That placement follows the reference plugin's manual, which says "echo
-        // feedback is applied just before the level detection circuit, so the
+        // feedback is applied right before the level detection circuit, so the
         // Feedback control will affect the level readings" -- but it does not
         // match the reference's observable behaviour. Watching both plugins
         // side by side in a host: stop the transport with feedback up and OUR
@@ -1561,7 +1561,7 @@ void TapeEchoDSP::processBlock(const float* const* inputs, float* const* outputs
         // together, which is why this only shows up on slow multi-head states.
         //
         // ATTENUATED to a quarter, not removed and not full. The reference does
-        // show a little of the repeats after the transport stops -- "just a
+        // show a little of the repeats after the transport stops -- "only a
         // tiny bit of delay bounces" -- so the feedback contribution the manual
         // describes is real, it is simply far smaller than a full-level tap of
         // the tape write drive. Swept against a hot loop (mode 11, slowest
@@ -1744,7 +1744,7 @@ void TapeEchoDSP::processBlock(const float* const* inputs, float* const* outputs
         const float magneticMakeup01 = clamp01(
             (ch.recordEnvelope - 0.18f) * (1.0f / 0.82f));
         // The veryHot coefficient is NEGATIVE: above the fold-back knee the
-        // measured plateau does not just stop rising, it comes back down.
+        // measured plateau does not simply stop rising, it comes back down.
         // See the fold-back derivation at the Chebyshev coefficients above.
         const float magneticMakeupDb =
             1.8f * std::sqrt(std::sqrt(magneticMakeup01))

@@ -432,7 +432,13 @@ void AquanodeModularAudioProcessor::processBlock (juce::AudioBuffer<float>& buff
                     && (msg.isPitchWheel() || msg.isChannelPressure() || msg.isAftertouch()
                         || (msg.isController() && msg.getControllerNumber() == 74));
                 for (int ni : ((isNote || fingerExpression) ? graph->keyboardRawNodes : graph->rawNodes))
-                    nodes[(size_t) ni]->dsp->deliverRawMidi (msg);
+                {
+                    // (7.2.0) whether it came from the played keys (and not a cable into Midi In)
+                    auto& dsp = *nodes[(size_t) ni]->dsp;
+                    dsp.rawMidiFromKeys = isNote || fingerExpression;
+                    dsp.deliverRawMidi (msg);
+                    dsp.rawMidiFromKeys = false;
+                }
             }
             if (keyLeftOut)
                 {}   // a key the tuning's keyboard map (or a Global Discard MIDI) leaves out

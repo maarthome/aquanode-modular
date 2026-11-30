@@ -16,4 +16,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins (patch-version files live there too):
 //     #include AQP_PHIZMOSC_SRC(PluginProcessor.h)
- #define AQP_PHIZMOSC_SRC(file) AQP_STRINGIFY(../../PluginSources/phizmosc/file)
+ #define AQP_PHIZMOSC_SRC(file) AQP_STRINGIFY(../../Plugins/PhizmOsc/Code/file)

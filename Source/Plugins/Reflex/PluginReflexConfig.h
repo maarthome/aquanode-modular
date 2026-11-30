@@ -13,4 +13,4 @@
 #define JucePlugin_IsMidiEffect 0
 
 // where Aquanode Modular's copy of the plugin's sources is, relative to src/Plugins
-#define AQP_REFLEX_SRC(file) AQP_STRINGIFY(../../PluginSources/reflex/file)
+#define AQP_REFLEX_SRC(file) AQP_STRINGIFY(../../Plugins/Reflex/Code/file)

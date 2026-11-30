@@ -14,7 +14,7 @@
 #endif
 
 #if AQUANODE_USE_MTS_ESP
- #include "../PluginSources/virtualdx7/Source/External/MTS-ESP/libMTSClient.h"
+ #include "../Plugins/VirtualDX7/Code/Source/External/MTS-ESP/libMTSClient.h"
 #endif
 
 namespace aquanode::tuning

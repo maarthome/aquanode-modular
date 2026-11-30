@@ -20,6 +20,7 @@ namespace
         const char* presetPatterns;
         bool thirdParty { false };      // listed in the sidebar's Third Party section
         const char* sideInLabel { nullptr };   // the second input's socket name (default "Mod In")
+        bool hidden { false };          // (7.1.7) not in the sidebar: reached through another entry (Vita's choice)
     };
 
     // sidebar order: the synths, then the effects
@@ -110,6 +111,12 @@ namespace
               "envelopes, LFOs, randoms, the modulation matrix and the effects rack, with its whole "
               "interface on the card. Loads .vital presets.",
               0xff7b8cde, ModuleSection::Oscillator, true, false, false, false, 1260, 738, "*.vital" },
+
+            { "vitae", "Enhanced Vita",
+              "Vita with more of everything: up to twelve wavetable oscillators, three samplers and fifteen "
+              "filters, each in a list of its own (+ adds one), a filter you draw as a curve, and every effect "
+              "up to three times in the chain. Loads .vital presets; a preset of the original sounds as it did.",
+              0xff7b8cde, ModuleSection::Oscillator, true, false, false, false, 1260, 738, "*.vital", true, nullptr, true },
 
             { "aliassynth", "AliasSynth",
               "The synth with no anti-aliasing at all: a saw (one folded fundamental, or 64 harmonics each "
@@ -301,6 +308,11 @@ namespace
               "Vita's voices into the same chain.",
               0xff7b8cde, ModuleSection::Effect, true, false, true, false, 1260, 738, "*.vital", true },
 
+            { "vitafxe", "Vita FX Enhanced",
+              "Enhanced Vita's effects rack on its own, for any sound: every effect up to three times, each copy "
+              "where you drag it in the chain, the filters with the drawn model too. Loads .vital presets.",
+              0xff7b8cde, ModuleSection::Effect, true, false, true, false, 1260, 738, "*.vital", true, nullptr, true },
+
             { "spectralfilter", "SpectralFilter",
               "A spectral processor you draw: the input's spectrum shown live, and per FFT bin (20 Hz - 20 kHz) a gain "
               "curve (+-24 dB), a phase curve, a frequency shift and a pan, each with its own Strength, Shift and Auto "
@@ -383,6 +395,7 @@ std::vector<CatalogEntry>& catalog()
             e.guiTypeId = juce::String ("plugin.") + i.id;
             e.presetPatterns = i.presetPatterns;
             e.thirdParty = i.thirdParty;
+            e.listedInSidebar = ! i.hidden;
             v.push_back (e);
         }
         return v;
@@ -439,6 +452,72 @@ bool registerCreate (const juce::String& id, std::function<juce::AudioProcessor*
 {
     creators()[id] = std::move (create);
     return true;
+}
+
+// (7.0.3) the plugins whose own editors change the patch
+namespace
+{
+    std::map<juce::String, std::function<void (juce::AudioProcessor&, PatchEditFn)>>& patchEditBinders()
+    {
+        static std::map<juce::String, std::function<void (juce::AudioProcessor&, PatchEditFn)>> m;
+        return m;
+    }
+}
+
+bool registerPatchEditBinder (const juce::String& id, std::function<void (juce::AudioProcessor&, PatchEditFn)> bind)
+{
+    patchEditBinders()[id] = std::move (bind);
+    return true;
+}
+
+void bindPatchEdits (const juce::String& id, juce::AudioProcessor& plugin, PatchEditFn request)
+{
+    const auto it = patchEditBinders().find (id);
+    if (it != patchEditBinders().end() && it->second != nullptr)
+        it->second (plugin, std::move (request));
+}
+
+namespace
+{
+    std::map<juce::String, std::pair<juce::String, TableReceiver>>& tableReceivers()
+    {
+        static std::map<juce::String, std::pair<juce::String, TableReceiver>> m;
+        return m;
+    }
+}
+
+bool registerTableReceiver (const juce::String& id, const juce::String& where, TableReceiver take)
+{
+    tableReceivers()[id] = { where, std::move (take) };
+    return true;
+}
+
+const TableReceiver* tableReceiverFor (const juce::String& id, juce::String* where)
+{
+    const auto it = tableReceivers().find (id);
+    if (it == tableReceivers().end() || it->second.second == nullptr)
+        return nullptr;
+    if (where != nullptr)
+        *where = it->second.first;
+    return &it->second.second;
+}
+
+juce::MemoryBlock tableAsWav (const std::vector<float>& frames)
+{
+    juce::MemoryBlock data;
+    if (frames.empty())
+        return data;
+    juce::AudioBuffer<float> buf (1, (int) frames.size());
+    std::copy (frames.begin(), frames.end(), buf.getWritePointer (0));
+    {
+        std::unique_ptr<juce::OutputStream> out = std::make_unique<juce::MemoryOutputStream> (data, false);
+        const auto options = juce::AudioFormatWriterOptions{}.withSampleRate (48000.0).withNumChannels (1).withBitsPerSample (32)
+                                                             .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint);
+        juce::WavAudioFormat wav;
+        if (auto writer = wav.createWriterFor (out, options))
+            writer->writeFromAudioSampleBuffer (buf, 0, buf.getNumSamples());
+    }
+    return data;
 }
 
 namespace

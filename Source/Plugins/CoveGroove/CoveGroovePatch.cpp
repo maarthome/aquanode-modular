@@ -24,10 +24,10 @@
 // plays.
 //==============================================================================
 #include "../Host/PatchKit.h"
-#include "../../PluginSources/covegroove/CgEngine.h"
-#include "../../PluginSources/covegroove/CgSampleIO.h"
-#include "../../PluginSources/covegroove/CgSampleView.h"
-#include "../../PluginSources/covegroove/CgPhysRender.h"
+#include "Code/CgEngine.h"
+#include "Code/CgSampleIO.h"
+#include "Code/CgSampleView.h"
+#include "Code/CgPhysRender.h"
 #if JUCE_ANDROID
  #include "../../Platform/AndroidFileChooserShim.h"     // a picked document as a real file
 #endif

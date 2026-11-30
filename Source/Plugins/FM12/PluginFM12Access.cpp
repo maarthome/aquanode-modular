@@ -9,7 +9,7 @@ namespace aqp_fm12
     #include AQP_FM12_SRC(FM12DX7.h)
 }
 
-#include "../../Presets/DX7Generator.h"
+#include "../../Engine/Presets/DX7Generator.h"
 #include "../Host/RandomPresetSources.h"
 
 namespace

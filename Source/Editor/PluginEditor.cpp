@@ -1,11 +1,12 @@
 // The editor: the top bar, the sidebar, the patch area and the keys put together,
 // Import / Export Patch, and adding the plugins.
 #include "../Modules/Shared/AntiAlias.h"
+#include "../Modules/Shared/NoteTiming.h"
 #include "../Platform/AndroidPerfHint.h"
 #include "PluginEditor.h"
 #include "../Engine/Mutation.h"
-#include "../Presets/EffectAdders.h"
-#include "../Presets/PresetGenerators.h"
+#include "../Engine/Presets/EffectAdders.h"
+#include "../Engine/Presets/PresetGenerators.h"
 #include "../Plugins/Host/PluginCatalog.h"
 #include "../Plugins/Host/HostedPlugin.h"
 #include "../Platform/AndroidDocuments.h"
@@ -275,12 +276,23 @@ private:
 //==============================================================================
 // The computer keyboard as a MIDI keyboard (6.9.10, desktop): the FL Studio
 // layout, into the on-screen keys' state, so every generator hears it as
-// played keys. Not while a text field has the focus.
+// played keys. Not while a text field has the focus. (7.0.1) Off unless switched
+// on in the Edit menu; on Windows the keys go by where they sit, not by the
+// letter on them - the key left of X plays C on QWERTY, QWERTZ, AZERTY and the
+// rest alike; Shift + Up / Down moves it an octave up or down.
+#if JUCE_WINDOWS
+// three user32 calls (declared here rather than through <windows.h>)
+extern "C" __declspec (dllimport) unsigned int __stdcall MapVirtualKeyW (unsigned int code, unsigned int mapType);
+extern "C" __declspec (dllimport) short __stdcall GetAsyncKeyState (int virtualKey);
+extern "C" __declspec (dllimport) short __stdcall VkKeyScanW (wchar_t character);
+#endif
+
 struct AquanodeModularAudioProcessorEditor::ComputerKeys : public juce::KeyListener,
                                                           private juce::Timer
 {
     ComputerKeys (juce::Component& ownerIn, juce::MidiKeyboardState& stateIn) : owner (ownerIn), state (stateIn)
     {
+        for (auto& n : sounding) n = -1;
         owner.addKeyListener (this);
     }
 
@@ -290,15 +302,55 @@ struct AquanodeModularAudioProcessorEditor::ComputerKeys : public juce::KeyListe
         releaseAll();
     }
 
-    static int noteFor (int keyCode)
+    // the keys, as they sit on a US keyboard (and their scan codes, the
+    // position on any keyboard): Z S X D C V G B H N J M , = C4 up,
+    // Q 2 W 3 E R 5 T 6 Y 7 U I 9 O 0 P = C5 up
+    struct Key { char us; unsigned int scanCode; int offset; };   // offset: semitones from C4
+    static constexpr int numKeys = 30;
+    static const Key* keys()
     {
-        static const char* lower = "ZSXDCVGBHNJM,";   // C4 ..
-        static const char* upper = "Q2W3ER5T6Y7UI9O0P";   // C5 ..
-        const int c = juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) keyCode);
-        for (int i = 0; lower[i] != 0; ++i) if (lower[i] == c) return 60 + i;
-        for (int i = 0; upper[i] != 0; ++i) if (upper[i] == c) return 72 + i;
-        return -1;
+        static const Key k[numKeys] = {
+            { 'Z', 0x2C, 0 }, { 'S', 0x1F, 1 }, { 'X', 0x2D, 2 }, { 'D', 0x20, 3 }, { 'C', 0x2E, 4 }, { 'V', 0x2F, 5 },
+            { 'G', 0x22, 6 }, { 'B', 0x30, 7 }, { 'H', 0x23, 8 }, { 'N', 0x31, 9 }, { 'J', 0x24, 10 }, { 'M', 0x32, 11 },
+            { ',', 0x33, 12 },
+            { 'Q', 0x10, 12 }, { '2', 0x03, 13 }, { 'W', 0x11, 14 }, { '3', 0x04, 15 }, { 'E', 0x12, 16 }, { 'R', 0x13, 17 },
+            { '5', 0x06, 18 }, { 'T', 0x14, 19 }, { '6', 0x07, 20 }, { 'Y', 0x15, 21 }, { '7', 0x08, 22 }, { 'U', 0x16, 23 },
+            { 'I', 0x17, 24 }, { '9', 0x0A, 25 }, { 'O', 0x18, 26 }, { '0', 0x0B, 27 }, { 'P', 0x19, 28 } };
+        return k;
     }
+
+   #if JUCE_WINDOWS
+    // the virtual key at that place on the keyboard layout in use now
+    static int virtualKeyAt (unsigned int scanCode) { return (int) MapVirtualKeyW (scanCode, 1 /* MAPVK_VSC_TO_VK */); }
+    static bool isDown (const Key& k)
+    {
+        const int vk = virtualKeyAt (k.scanCode);
+        return vk != 0 && (GetAsyncKeyState (vk) & 0x8000) != 0;
+    }
+    // the key a key press came from is one of ours (wherever the layout puts its letter)
+    static bool isOurs (const juce::KeyPress& press)
+    {
+        const int code = press.getKeyCode();
+        const juce::juce_wchar ch = juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) code);
+        const int vk = (code & 0xffff0000) == 0 && ch < 0x10000 ? (VkKeyScanW ((wchar_t) ch) & 0xff) : -1;
+        if (vk <= 0 || vk == 0xff)
+            return false;
+        for (int i = 0; i < numKeys; ++i)
+            if (virtualKeyAt (keys()[i].scanCode) == vk)
+                return true;
+        return false;
+    }
+   #else
+    static bool isDown (const Key& k) { return juce::KeyPress::isKeyCurrentlyDown (k.us); }
+    static bool isOurs (const juce::KeyPress& press)
+    {
+        const int c = (int) juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) press.getKeyCode());
+        for (int i = 0; i < numKeys; ++i)
+            if (keys()[i].us == c)
+                return true;
+        return false;
+    }
+   #endif
 
     // a text field being typed in - the search bar, a knob's value box, the
     // Notes module, a name: the keys are its letters then
@@ -315,7 +367,13 @@ struct AquanodeModularAudioProcessorEditor::ComputerKeys : public juce::KeyListe
     {
         if (typing() || k.getModifiers().isCommandDown() || k.getModifiers().isAltDown())
             return false;
-        if (noteFor (k.getKeyCode()) < 0)
+        // Shift + Up / Down: an octave up or down (held keys end on the note they started)
+        if (k.getModifiers().isShiftDown() && (k.getKeyCode() == juce::KeyPress::upKey || k.getKeyCode() == juce::KeyPress::downKey))
+        {
+            octave = juce::jlimit (-4, 4, octave + (k.getKeyCode() == juce::KeyPress::upKey ? 1 : -1));
+            return true;
+        }
+        if (! isOurs (k))
             return false;
         poll();
         return true;   // (a played key does nothing else)
@@ -331,18 +389,25 @@ struct AquanodeModularAudioProcessorEditor::ComputerKeys : public juce::KeyListe
     // every mapped key: down now, or not
     bool poll()
     {
-        static const char* keys = "ZSXDCVGBHNJM,Q2W3ER5T6Y7UI9O0P";
         bool any = false, changed = false;
-        for (int i = 0; keys[i] != 0; ++i)
+        for (int i = 0; i < numKeys; ++i)
         {
-            const int note = noteFor (keys[i]);
-            const bool down = juce::KeyPress::isKeyCurrentlyDown (keys[i]);
-            if (down != held[note])
+            const bool down = isDown (keys()[i]);
+            if (down && sounding[i] < 0)
             {
-                held[note] = down;
+                const int note = 60 + 12 * octave + keys()[i].offset;
+                if (note >= 0 && note <= 127)
+                {
+                    sounding[i] = note;
+                    state.noteOn (1, note, 0.8f);
+                    changed = true;
+                }
+            }
+            else if (! down && sounding[i] >= 0)
+            {
+                state.noteOff (1, sounding[i], 0.0f);
+                sounding[i] = -1;
                 changed = true;
-                if (down) state.noteOn (1, note, 0.8f);
-                else      state.noteOff (1, note, 0.0f);
             }
             any = any || down;
         }
@@ -352,8 +417,8 @@ struct AquanodeModularAudioProcessorEditor::ComputerKeys : public juce::KeyListe
 
     void releaseAll()
     {
-        for (int n = 0; n < 128; ++n)
-            if (held[n]) { state.noteOff (1, n, 0.0f); held[n] = false; }
+        for (auto& n : sounding)
+            if (n >= 0) { state.noteOff (1, n, 0.0f); n = -1; }
     }
 
     void timerCallback() override
@@ -367,9 +432,13 @@ struct AquanodeModularAudioProcessorEditor::ComputerKeys : public juce::KeyListe
         poll();
     }
 
+    // the lowest key's note, for the menu: "C4"
+    juce::String lowestNoteName() const { return juce::MidiMessage::getMidiNoteName (60 + 12 * octave, true, true, 4); }
+
     juce::Component& owner;
     juce::MidiKeyboardState& state;
-    bool held[128] {};
+    int sounding[numKeys];     // the note each key plays now, -1: up
+    int octave { 0 };          // Shift + Up / Down
 };
 
 AquanodeModularAudioProcessorEditor::AquanodeModularAudioProcessorEditor (AquanodeModularAudioProcessor& p)
@@ -511,7 +580,9 @@ AquanodeModularAudioProcessorEditor::AquanodeModularAudioProcessorEditor (Aquano
     modTable.refresh();
     sidebar.setFooter (&modTable);
     sidebarViewport.setScrollBarsShown (true, false);        // vertical only
-    addAndMakeVisible (canvas);
+    addAndMakeVisible (patchAreaFrame);                      // (the canvas in its frame: clipped to the patch area)
+    patchAreaFrame.addAndMakeVisible (canvas);
+    canvas.onViewChanged = [this] { resized(); };            // its zoom readout
     addChildComponent (mutatorPanel);   // hidden until the Mutator button toggles it
     addAndMakeVisible (toolbarStrip);   // added before the buttons: they draw on top of it
 
@@ -532,7 +603,7 @@ AquanodeModularAudioProcessorEditor::AquanodeModularAudioProcessorEditor (Aquano
    #if ! JUCE_ANDROID && ! JUCE_IOS
     // the computer keyboard as MIDI, if it was switched on (6.9.10)
     setWantsKeyboardFocus (true);
-    if (juce::PropertiesFile (settingsOptions()).getBoolValue ("keys.computer", true))   // (6.9.11: on unless switched off)
+    if (juce::PropertiesFile (settingsOptions()).getBoolValue ("keys.computer", false))   // (7.0.1: off unless switched on)
         computerKeys = std::make_unique<ComputerKeys> (*this, processor.keyboardState);
    #endif
     keyZoomToggle.isOn = [this] { return processor.uiKeyPinch != 0; };
@@ -560,6 +631,11 @@ AquanodeModularAudioProcessorEditor::AquanodeModularAudioProcessorEditor (Aquano
     }
     midiKeyboard->setOctaveForMiddleC (4);
     midiKeyboard->setKeyPressBaseOctave (5);   // computer keys: 'A' plays middle C
+   #if ! JUCE_ANDROID && ! JUCE_IOS
+    // (7.0.1) no letters on the keys of their own: the computer keyboard plays only
+    // when it is switched on in the Edit menu (ComputerKeys, one mapping)
+    midiKeyboard->clearKeyMappings();
+   #endif
     addChildComponent (*midiKeyboard);
     midiKeyboard->setVisible (keyboardVisible);
 
@@ -569,9 +645,9 @@ AquanodeModularAudioProcessorEditor::AquanodeModularAudioProcessorEditor (Aquano
     // (6.7.7: Delete and Move Only back on the bar - pressed all the time;
     // Undo / Redo in the Edit menu, the zoom in the View menu)
     // (6.9.15: Move Only only in the Edit menu)
-    for (auto* b : { &patchMenuButton, &editMenuButton, &viewMenuButton, &pluginBlockButton, &deleteButton })
+    for (auto* b : { &patchMenuButton, &editMenuButton, &viewMenuButton, &pluginBlockButton, &deleteButton, &undoPatchButton })
         toolbarStrip.content.addAndMakeVisible (b);
-    deleteButton.setButtonText ("Delete");
+    deleteButton.setButtonText ("Delete");   // (Undo right of it on the bar too; Redo in the Edit menu)
     toolbarStrip.content.addAndMakeVisible (bpmBox);
     patchMenuButton.setTooltip ("Initialize Patch, Save Patch, Load Patch, Render");
     editMenuButton.setTooltip ("Clone Selected, Delete Selected, Region Select, Move Only");
@@ -977,7 +1053,7 @@ void AquanodeModularAudioProcessorEditor::setComputerKeys (bool on)
     if (on)
         grabKeyboardFocus();
     juce::PropertiesFile file (settingsOptions());
-    if (on) file.removeValue ("keys.computer"); else file.setValue ("keys.computer", false);
+    if (on) file.setValue ("keys.computer", true); else file.removeValue ("keys.computer");
     file.saveIfNeeded();
    #endif
 }
@@ -994,7 +1070,16 @@ AquanodeModularAudioProcessorEditor::~AquanodeModularAudioProcessorEditor()
 void AquanodeModularAudioProcessorEditor::undoRedo (bool redo)
 {
     if (redo ? processor.redoPatch() : processor.undoPatch())
+    {
         canvas.rebuild();
+        // (7.0.2) the patch came back the way a loaded one does, and its change message - on
+        // its way, as ever - would reset the view: that one message keeps it. (7.0.1 delivered
+        // the message right here, inside the click; back to the way 7.0.0 did it, the message
+        // in its own turn.)
+        keepViewOnChange = true;
+        juce::Component::SafePointer<AquanodeModularAudioProcessorEditor> safe (this);
+        juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->keepViewOnChange = false; });   // (after it)
+    }
     refreshUndoButtons();
 }
 
@@ -1006,7 +1091,8 @@ void AquanodeModularAudioProcessorEditor::refreshUndoButtons()
 
 void AquanodeModularAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcaster*)
 {
-    canvas.resetView();
+    if (! keepViewOnChange)   // (Undo / Redo keep the view where it is)
+        canvas.resetView();
     canvas.rebuild();
     coloursChanged();     // a loaded patch brings its colours
     ThemePanel::save();   // ... and the app keeps them (written only when they changed)
@@ -1221,7 +1307,7 @@ void AquanodeModularAudioProcessorEditor::resized()
         keyboardHandle.setBounds (kbArea.getCentreX() - 50, kbArea.getY() - gripH, 100, gripH);
         keyboardHandle.setVisible (true);
         keyboardHandle.toFront (false);
-        // the "<- ->" pill just right of the grip's own pill (56 wide in its middle)
+        // the "<- ->" pill directly right of the grip's own pill (56 wide in its middle)
        #if JUCE_ANDROID
         const int zoomPillW = 36;
        #else
@@ -1260,7 +1346,7 @@ void AquanodeModularAudioProcessorEditor::resized()
         sidebarViewport.setBounds (column);
         sidebar.footerResized();   // the Modulation table as wide as the sidebar shows
     }
-    canvas.setBounds (area);
+    patchAreaFrame.setBounds (area);   // (the canvas fills it)
 
     // Toolbar strip along the top of the patch area, laid out the same way as
     // the mutator strip: it spans exactly the patch region, so nothing can
@@ -1298,10 +1384,10 @@ void AquanodeModularAudioProcessorEditor::resized()
     mutatorPanel.setBounds (area.getX(), strip.getBottom(), area.getWidth(), mutH);
 
     {
-        // left to right on screen: View, Delete, Move Only, Edit, Patch, CPU,
-        // the tempo (6.7.9; Undo / Redo in Edit, the zoom in View)
+        // left to right on screen: View, Delete, Undo, Edit, Patch, CPU,
+        // the tempo (6.7.9; Redo in Edit, the zoom in View)
         std::vector<juce::TextButton*> buttons;
-        for (juce::TextButton* b : std::initializer_list<juce::TextButton*> { &viewMenuButton, &deleteButton, &editMenuButton,
+        for (juce::TextButton* b : std::initializer_list<juce::TextButton*> { &viewMenuButton, &deleteButton, &undoPatchButton, &editMenuButton,
                          &patchMenuButton, &pluginBlockButton, &bpmBox })
             buttons.push_back (b);
         // what each button's text needs
@@ -1425,6 +1511,27 @@ int AquanodeModularAudioProcessorEditor::fullViewKeyboardHeight (int windowHeigh
 // Plugins section
 //==============================================================================
 void AquanodeModularAudioProcessorEditor::addPluginGui (const juce::String& pluginId)
+{
+    // (7.1.7) Vita and Vita FX: the original, or Enhanced Vita (more oscillators, samplers, filters and effects)
+    if (pluginId == "vita" || pluginId == "vitafx")
+    {
+        const bool fx = pluginId == "vitafx";
+        juce::PopupMenu menu;
+        menu.addSectionHeader (fx ? "Vita FX" : "Vita");
+        menu.addItem (1, fx ? "Original Vita FX" : "Original Vita");
+        menu.addItem (2, fx ? "Vita FX Enhanced - each effect up to three times" : "Enhanced Vita - up to 12 oscillators, 3 samplers, 15 filters, each effect up to three times");
+        juce::Component::SafePointer<AquanodeModularAudioProcessorEditor> safe (this);
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&sidebar).withMousePosition(), [safe, fx] (int r)
+        {
+            if (safe == nullptr || r == 0) return;
+            safe->addPluginGuiNow (r == 2 ? (fx ? "vitafxe" : "vitae") : (fx ? "vitafx" : "vita"));
+        });
+        return;
+    }
+    addPluginGuiNow (pluginId);
+}
+
+void AquanodeModularAudioProcessorEditor::addPluginGuiNow (const juce::String& pluginId)
 {
     const int card = aquanode::plugins::addGuiVersion (processor, pluginId, spawnPosition());
 
@@ -1954,7 +2061,8 @@ void AquanodeModularAudioProcessorEditor::showEditMenu()
     m.addItem (4, "Move Only (every gesture moves the view)", true, moveOnlyButton.getToggleState());
    #if ! JUCE_ANDROID && ! JUCE_IOS
     m.addSeparator();
-    m.addItem (7, "Computer Keyboard as MIDI (Z..M, Q..P)", true, computerKeys != nullptr);
+    m.addItem (7, computerKeys != nullptr ? "Computer Keyboard as MIDI (lowest key " + computerKeys->lowestNoteName() + ", Shift + Up / Down: octave)"
+                                          : juce::String ("Computer Keyboard as MIDI (Z..M, Q..P)"), true, computerKeys != nullptr);
    #endif
     juce::Component::SafePointer<AquanodeModularAudioProcessorEditor> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&editMenuButton), [safe] (int r)
@@ -2026,6 +2134,7 @@ void AquanodeModularAudioProcessorEditor::showPluginBlockMenu()
     static constexpr int alignAllItem = 10004, alignPluginsItem = 10005;
     static constexpr int opaqueItem = 10006;
     static constexpr int antiAliasItem = 10007;
+    static constexpr int sampleAccurateItem = 10008;
     // (6.9.15) one choice, short: what gets lined up where paths meet. The first two are saved
     // with the patch (how it sounds); Nothing is for every patch (the least delay, playing live)
     m.addSeparator();
@@ -2040,6 +2149,8 @@ void AquanodeModularAudioProcessorEditor::showPluginBlockMenu()
     m.addItem (opaqueItem, "Disable GUI Transparency (faster Glass and Skeuomorphic)", true, guiOpaque());
     // (6.9.21) all patches: the oscillators that alias on high notes band-limit themselves
     m.addItem (antiAliasItem, "Anti-alias (cleaner high notes, a little more CPU)", true, aquanode::antiAliasOn());
+    // (7.0.3) all patches: the plugins that took a block's notes at its start start each on its own sample
+    m.addItem (sampleAccurateItem, "Sample-accurate notes (plugins: each note on its own sample, a little more CPU)", true, aquanode::sampleAccurateNotes());
     if (aquanode::perfhint::available())
     {
         m.addSeparator();
@@ -2062,7 +2173,16 @@ void AquanodeModularAudioProcessorEditor::showPluginBlockMenu()
                              const bool on = ! aquanode::antiAliasOn();
                              aquanode::antiAliasEnabled().store (on);
                              juce::PropertiesFile file (settingsOptions());
-                             if (on) file.setValue ("audio.antialias", true); else file.removeValue ("audio.antialias");
+                             file.setValue ("audio.antialias", on);   // (7.0.3: on by default, so off is written down)
+                             file.saveIfNeeded();
+                             return;
+                         }
+                         if (r == sampleAccurateItem)
+                         {
+                             const bool on = ! aquanode::sampleAccurateNotes();
+                             aquanode::sampleAccurateNotesEnabled().store (on);
+                             juce::PropertiesFile file (settingsOptions());
+                             file.setValue ("audio.sampleaccurate", on);   // (on by default, so off is written down)
                              file.saveIfNeeded();
                              return;
                          }

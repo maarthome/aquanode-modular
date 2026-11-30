@@ -9,6 +9,15 @@
 //                    recordings of every setting.
 //   Drum Pads        sixteen pads for sounds you load (wav, aiff, flac, ogg, mp3).
 //
+//   Break Kit        (7.1.4) two drum breaks' slices, resynthesized: models fitted
+//                    to the slices (Shared/ResynthDrums.h), Kit 1 / Kit 2, from C2
+//                    up like the Slicer's export.
+//   Tabla Kit        (7.1.4) a tabla's strokes, resynthesized the same way: each
+//                    bol's strokes, and Dha and Dhin. (7.1.5) Pick says how a pad
+//                    picks its stroke: By Velocity (soft to hard, in turn), or
+//                    the Character knob through the bol's strokes, Stepped (one
+//                    of them) or Smooth (blended between neighbours).
+//
 // Above the pads, the tweaker: a menu for the pad being edited, its sound,
 // and its knobs - Level, Pan, Tune, Decay, Tone and three knobs that move the
 // model itself (Sweep, Snappy, Ring ...). Tap a pad to hear and edit it; MIDI
@@ -27,14 +36,16 @@ namespace aquanode::drumpads
     constexpr int kVariants = 3;
     constexpr int kVoices = 32;
 
-    enum class Kit { TR808 = 0, TR909, Samples };
+    enum class Kit { TR808 = 0, TR909, Samples, BreakKit, TablaKit };
 
     // one pad's rendered sound
     struct PadSound
     {
-        std::vector<float> l[kVariants], r[kVariants];
+        std::vector<std::vector<float>> l, r;     // (one per variant)
         int variants { 0 };
         bool stereo { false };
+        bool byVelocity { false };                // (7.1.4) variants sorted soft to hard: velocity picks one
+        bool gentleVelocity { false };            // (7.1.5) a stroke bringing its own loudness: the gentler velocity curve
     };
 
     // a loaded sample (Drum Pads)
@@ -52,12 +63,20 @@ namespace aquanode::drumpads
         double level { 0.8 }, pan { 0.0 }, tune { 0.0 }, decay { 100.0 }, tone { 50.0 }, knobA { 0.0 }, knobB { 0.0 };
         double extra[3] { 0.0, 0.0, 0.0 };
         int choke { 0 };
+        int kitSel { 0 };     // (Break Kit) Kit 1 / Kit 2
+        double character { 50.0 };   // (7.1.5, Tabla Kit) 0 .. 100 %: where among the bol's strokes, soft to hard
+        int pick { 0 };              // (7.1.5, Tabla Kit) 0 By Velocity, 1 Character Stepped, 2 Character Smooth
     };
 
     // the sounds a kit offers in a pad's Sound menu
     struct KitSound { juce::String name, shortName; };
     const std::vector<KitSound>& kitSounds (Kit k);
     juce::String knobLabel (Kit k, int sound, int which);     // the 808's machine knobs ("" = none)
+
+    // (7.1.5) the Tabla Kit's bols, as its Sound menu lists them, and where a single stroke of
+    // 7.1.4's longer menu ("Ghe Open 10") now lies: its bol's index and its Character (%), or false
+    juce::StringArray tablaSoundNames();
+    bool tablaStrokeToCharacter (const juce::String& strokeName, int& soundIndex, float& characterPercent);
     std::array<juce::String, 3> physicalLabels (Kit k, int sound);
 
     // shared between the module and its background renders
@@ -91,7 +110,7 @@ namespace aquanode::drumpads
 
         std::unique_ptr<juce::Component> createExtraContentComponent() override;
         int preferredModuleWidth() const override { return 440; }
-        int extraContentHeight() const override { return 468; }
+        int extraContentHeight() const override { return 504; }   // (7.1.6: the knobs' value boxes)
 
         juce::String saveCustomState() const override;
         void loadCustomState (const juce::String& state) override;
@@ -144,7 +163,7 @@ namespace aquanode::drumpads
         std::array<std::atomic<bool>, kRetire> retireFull {};
         void retireSound (std::shared_ptr<const PadSound>&& s);
 
-        int pBase { -1 }, pLevel { -1 };
+        int pBase { -1 }, pLevel { -1 }, pKit { -1 };
         int pPadLevel[kPads] {}, pPadPan[kPads] {}, pPadChoke[kPads] {};   // (looked up in prepare: no strings on the audio thread)
     };
 }

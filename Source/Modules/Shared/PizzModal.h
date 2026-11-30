@@ -202,7 +202,7 @@ namespace aquanode::pizzmodal
             const int cnt = kCount[idx]; const float* L = kLevel + kStart[idx];
             auto fOf = [f0, B] (int k) { return k * f0 * std::sqrt (1.0 + B * k * k); };
             if (fHz <= fOf (1)) return L[0];
-            // the partial just under fHz
+            // the partial right under fHz
             int k = std::clamp ((int) (fHz / f0), 1, cnt);
             while (k > 1 && fOf (k) > fHz) --k;
             while (k < cnt && fOf (k + 1) <= fHz) ++k;

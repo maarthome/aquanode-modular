@@ -42,7 +42,7 @@ void MidiLearnModule::processSample (const StereoFrame*, StereoFrame* outputs)
 
     if (! started)
     {
-        // a patch just opened: the control's last position (saved) drives, if it ever moved
+        // a patch newly opened: the control's last position (saved) drives, if it ever moved
         started = true;
         lastSource = source;
         driving = source > 0 && getParameterBase (pActive) > 0.5f;
@@ -114,7 +114,7 @@ void MidiLearnModule::processSample (const StereoFrame*, StereoFrame* outputs)
     const float ms = juce::jmax (0.0f, param (pSmooth));
     const float coeff = ms < 0.05f ? 1.0f : 1.0f - std::exp ((float) (-1.0 / (ms * 0.001 * sampleRate)));
     if (! driving || opening)
-        smoothed = target;   // (nothing to glide from: the knobs were their own, or the patch just opened)
+        smoothed = target;   // (nothing to glide from: the knobs were their own, or the patch newly opened)
     smoothed += coeff * (target - smoothed);
     outputs[0] = { smoothed, smoothed };
 

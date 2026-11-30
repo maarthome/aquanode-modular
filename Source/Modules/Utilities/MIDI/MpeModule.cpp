@@ -22,21 +22,12 @@ public:
         ModuleDescriptor d;
         d.typeId = "util.mpe";
         d.displayName = "MPE";
-        d.description = "Each note's own expression (switch MPE on beside the module search), per voice. On the on-screen "
-                        "keys: Bend is moving the finger sideways (left and right, the note's own pitch bend), Slide is "
-                        "moving it up and down on the key (CC 74, the top is full), Pressure is how hard it presses (where "
-                        "the screen reports it). Into a filter, every "
-                        "note opens as its own finger slides. The on-screen keys play every finger as its own note; MPE "
-                        "controllers send the same. Ignore Default MPE Map: Off, a synth this module is cabled into keeps "
-                        "its own use of the note's expression too (pitch bends the note, Slide moves its wavetable, pressure "
-                        "plays a wind or a bow) and the cable adds to it; On, whatever this module sends into a synth "
-                        "(Slide, Pressure, Bend - straight or through utilities) is used only where the cable says, and that "
-                        "synth's own use of it stops. The title shows what it took over. Slide > Wavetable: how far a "
-                        "finger moving up or down the key moves a synth's wavetable position in the default map, each way "
-                        "from where the patch has it - at 0 % (where it starts, and without an MPE module) the position "
-                        "stays as the patch sets it; up to 100 % the slide moves it, up to the whole table. Bend Range: how "
-                        "far a finger's whole bend takes its note, 0 to 48 semitones (48 is MPE's own; 0 keeps every note "
-                        "on its key). Both for the whole patch.";
+        d.description =
+            "Each note's own expression (switch MPE on beside the module search), per voice: Bend is moving the finger "
+            "sideways, Slide moving it up and down the key (CC 74), Pressure how hard it presses. Ignore Default MPE Map "
+            "Off: a synth this is cabled into keeps its own use of the expression and the cable adds to it; On: only the "
+            "cables decide. Slide > Wavetable: how far Slide moves a synth's wavetable position in the default map. Bend "
+            "Range: how far a finger's whole bend takes its note, 0 to 48 semitones. Both for the whole patch.";
         d.section = ModuleSection::Utility;
         d.sockets = { unipolarOut ("slideOut", "Slide Out"), unipolarOut ("pressOut", "Press Out"), modOut ("bendOut", "Bend Out") };
         d.params = { makeRotary ("smooth", "Smooth", 0.0f, 200.0f, 10.0f, 0, "ms"),

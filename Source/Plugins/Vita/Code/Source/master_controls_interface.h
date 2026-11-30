@@ -1,0 +1,113 @@
+/* Copyright 2013-2019 Matt Tytel
+ *
+ * vital is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * vital is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with vital.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "JuceHeader.h"
+#include "memory.h"
+#include "oscillator_advanced_section.h"
+#include "synth_constants.h"
+#include "synth_section.h"
+#if AQP_VITA_ENHANCED
+#include "aq_list_scroll.h"
+#endif
+
+class TextSelector;
+class DisplaySettings;
+class OversampleSettings;
+class VoiceSettings;
+class OutputDisplays;
+class OscillatorSection;
+
+class TuningSelector : public TextSelector {
+  public:
+    enum TuningStyle {
+      kDefault,
+      k7Limit,
+      k5Limit,
+      kPythagorean,
+      kNumTunings
+    };
+
+    TuningSelector(String name);
+    virtual ~TuningSelector();
+
+    void mouseDown(const MouseEvent& e) override;
+    void valueChanged() override;
+    void parentHierarchyChanged() override;
+    void mouseWheelMove(const MouseEvent&, const MouseWheelDetails& wheel) override { }
+
+    void setTuning(int tuning);
+
+  private:
+    void loadTuning(TuningStyle tuning);
+    void loadTuningFile();
+    void loadTuningFile(const File& file);
+    String getTuningName();
+
+    void setCustomString(std::string custom_string) { 
+      strings_[kNumTunings] = custom_string;
+      repaint();
+    }
+    std::string strings_[kNumTunings + 1];
+};
+
+class MasterControlsInterface  : public SynthSection {
+  public:
+    MasterControlsInterface(const vital::output_map& mono_modulations,
+                            const vital::output_map& poly_modulations, bool synth);
+    virtual ~MasterControlsInterface();
+
+    void paintBackground(Graphics& g) override;
+    void resized() override;
+
+#if AQP_VITA_ENHANCED
+    // (Aquanode 7.1.7) the advanced settings of the oscillators shown on the synthesis page only
+    void setOscillatorBounds(int index, Rectangle<int> bounds) {
+      oscillator_advanceds_[index]->setVisible(!bounds.isEmpty());
+      if (!bounds.isEmpty())
+        oscillator_advanceds_[index]->setBounds(bounds);
+    }
+#else
+    void setOscillatorBounds(int index, Rectangle<int> bounds) { oscillator_advanceds_[index]->setBounds(bounds); }
+#endif
+    void passOscillatorSection(int index, const OscillatorSection* oscillator);
+#if AQP_VITA_ENHANCED
+    // (Aquanode 7.2.0) the oscillators' list here too: a scroll bar beside it and drags on the
+    // sections' free parts move it (the same list as the synthesis page's)
+    void setOscillatorList(int items, int shown, int first, Rectangle<int> area);
+    std::function<void(int first)> aq_scroll_oscillators;
+    void mouseDown(const MouseEvent& e) override;
+    void mouseDrag(const MouseEvent& e) override;
+#endif
+    void setOscilloscopeMemory(const vital::poly_float* memory);
+    void setAudioMemory(const vital::StereoMemory* memory);
+
+  private:
+#if AQP_VITA_ENHANCED
+    std::unique_ptr<AqScrollBar> aq_osc_bar_;
+    int aq_first_ = 0, aq_drag_first_ = -1, aq_item_ = 1;
+    Point<int> aq_drag_start_;
+#endif
+    std::unique_ptr<OscillatorAdvancedSection> oscillator_advanceds_[vital::kNumOscillators];
+    std::unique_ptr<DisplaySettings> display_settings_;
+    std::unique_ptr<OversampleSettings> oversample_settings_;
+    std::unique_ptr<VoiceSettings> voice_settings_;
+    std::unique_ptr<OutputDisplays> output_displays_;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MasterControlsInterface)
+};
+

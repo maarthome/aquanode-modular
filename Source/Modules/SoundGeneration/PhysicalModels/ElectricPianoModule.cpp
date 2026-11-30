@@ -542,7 +542,7 @@ private:
         driveLast = 0.0; dcX = dcY = 0.0;
         phL = {}; phR = {};
         phPhase = 0.0; panPhase = 0.0;
-        // (a 4-pole Butterworth just under the original Nyquist, at the doubled rate)
+        // (a 4-pole Butterworth right under the original Nyquist, at the doubled rate)
         downLp1.set (0.45 * fs, 0.541, 2.0 * fs); downLp2.set (0.45 * fs, 1.307, 2.0 * fs);
     }
 

@@ -16,4 +16,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins (patch-version files live there too):
 //     #include AQP_SAMPLEFIELD_SRC(PluginProcessor.h)
- #define AQP_SAMPLEFIELD_SRC(file) AQP_STRINGIFY(../../PluginSources/samplefield/file)
+ #define AQP_SAMPLEFIELD_SRC(file) AQP_STRINGIFY(../../Plugins/SampleField/Code/file)

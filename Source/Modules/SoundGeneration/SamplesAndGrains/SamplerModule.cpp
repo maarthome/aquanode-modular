@@ -517,7 +517,21 @@ juce::AudioBuffer<float> SamplerModule::resample (const juce::AudioBuffer<float>
     const double cutoff = juce::jmin (1.0, 1.0 / speed) * 0.96;
     const int half = juce::jmax (8, (int) std::ceil ((speed > 1.0 ? 16.0 : 8.0) / cutoff));
     const double pi = juce::MathConstants<double>::pi;
-    std::vector<double> taps ((size_t) (2 * half));
+    // (7.1.7) the kernel worked out once, at 4096 places between two samples, and read from there: a whole
+    // file shifted by a few semitones took minutes (a sine and a cosine per tap per sample), and Save Sample
+    // with the bars untouched - the whole file - seemed to leave nothing but the empty file it had made
+    constexpr int phases = 4096;
+    const int width = 2 * half;
+    std::vector<float> table ((size_t) (phases + 1) * (size_t) width);
+    for (int ph = 0; ph <= phases; ++ph)
+        for (int m = 0; m < width; ++m)
+        {
+            const double x = (double) ph / phases + (double) (half - 1 - m);   // (k = centre - half + 1 + m)
+            const double sx = x * cutoff * pi;
+            const double sinc = std::abs (sx) < 1.0e-12 ? 1.0 : std::sin (sx) / sx;
+            const double w = std::abs (x) >= (double) half ? 0.0 : 0.5 + 0.5 * std::cos (pi * x / (double) half);
+            table[(size_t) ph * (size_t) width + (size_t) m] = (float) (sinc * w * cutoff);
+        }
     for (int c = 0; c < chans; ++c)
     {
         const float* in = src.getReadPointer (juce::jmin (c, src.getNumChannels() - 1));
@@ -526,17 +540,14 @@ juce::AudioBuffer<float> SamplerModule::resample (const juce::AudioBuffer<float>
         {
             const double pos = (double) a + (double) j * speed;
             const int centre = (int) std::floor (pos);
+            const int ph = (int) std::lround ((pos - (double) centre) * phases);
+            const float* t = table.data() + (size_t) ph * (size_t) width;
+            const int k0 = centre - half + 1;
+            const int m0 = juce::jmax (0, a - k0), m1 = juce::jmin (width, b - k0 + 1);
             double acc = 0.0;
-            for (int k = centre - half + 1; k <= centre + half; ++k)
-            {
-                if (k < a || k > b) continue;
-                const double x = pos - (double) k;
-                const double sx = x * cutoff * pi;
-                const double sinc = std::abs (sx) < 1.0e-12 ? 1.0 : std::sin (sx) / sx;
-                const double w = 0.5 + 0.5 * std::cos (pi * x / (double) half);
-                acc += (double) in[k] * sinc * w;
-            }
-            o[j] = (float) (acc * cutoff);
+            for (int m = m0; m < m1; ++m)
+                acc += (double) in[k0 + m] * (double) t[m];
+            o[j] = (float) acc;
         }
     }
     return out;

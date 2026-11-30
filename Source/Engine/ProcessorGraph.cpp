@@ -275,8 +275,12 @@ void AquanodeModularAudioProcessor::rebuildGraph()
     // when ANY source feeding them is per-voice (an osc->filter chain runs one
     // filter per note; a reverb->volume chain stays global). Iterate to a
     // fixpoint since flags only ever flip global -> per-voice.
-    for (auto& inst : instances)
-        inst->perVoice = (inst->dsp->voiceMode() == VoiceMode::PerVoice);
+    // (7.0.2) worked out on the side and written to the modules only where a lane really
+    // changes: the audio thread plays the modules on meanwhile, and saw a module's lane
+    // flicker (reset, then worked out again) while a patch was being changed
+    std::vector<char> lane (instances.size(), 0);
+    for (size_t i = 0; i < instances.size(); ++i)
+        lane[i] = instances[i]->dsp->voiceMode() == VoiceMode::PerVoice;
 
     //
     // Except where a global AUDIO signal comes in too (a Delay after one
@@ -291,7 +295,7 @@ void AquanodeModularAudioProcessor::rebuildGraph()
     {
         for (const auto& e : rawEdges)
             if (! e.isParam && e.to == to && e.fromKind == SocketKind::Audio && e.toKind == SocketKind::Audio
-                && ! instances[(size_t) e.from]->perVoice)
+                && ! lane[(size_t) e.from])
                 return true;
         return false;
     };
@@ -300,9 +304,9 @@ void AquanodeModularAudioProcessor::rebuildGraph()
     // something feeding them - runs per voice: an LFO on an oscillator's knob
     // still restarts with every note, an LFO on a 303's cutoff or a delay's
     // time now moves it whether or not a voice is playing.
-    for (auto& inst : instances)
-        if (inst->perVoice && inst->dsp->freeRunsWhenGlobal())
-            inst->perVoice = false;
+    for (size_t i = 0; i < instances.size(); ++i)
+        if (lane[i] && instances[i]->dsp->freeRunsWhenGlobal())
+            lane[i] = 0;
 
     for (bool settled = false; ! settled;)
     {
@@ -313,12 +317,10 @@ void AquanodeModularAudioProcessor::rebuildGraph()
             {
                 if (e.isParam)
                     continue;   // knob modulation is global; it never changes lanes
-                auto& src = instances[(size_t) e.from];
-                auto& dst = instances[(size_t) e.to];
-                if (src->perVoice && ! dst->perVoice
-                    && dst->dsp->voiceMode() == VoiceMode::Flexible && ! globalAudioInto (e.to))
+                if (lane[(size_t) e.from] && ! lane[(size_t) e.to]
+                    && instances[(size_t) e.to]->dsp->voiceMode() == VoiceMode::Flexible && ! globalAudioInto (e.to))
                 {
-                    dst->perVoice = true;
+                    lane[(size_t) e.to] = 1;
                     changed = true;
                 }
             }
@@ -327,14 +329,18 @@ void AquanodeModularAudioProcessor::rebuildGraph()
         settled = true;
         for (const auto& e : rawEdges)
         {
-            auto& src = instances[(size_t) e.from];
-            auto& dst = instances[(size_t) e.to];
-            const bool srcFree = ! src->perVoice && src->dsp->freeRunsWhenGlobal();
-            const bool dstFree = ! dst->perVoice && dst->dsp->freeRunsWhenGlobal();
-            if (srcFree && dst->perVoice)       { src->perVoice = true; settled = false; }
-            else if (dstFree && src->perVoice)  { dst->perVoice = true; settled = false; }
+            auto& src = lane[(size_t) e.from];
+            auto& dst = lane[(size_t) e.to];
+            const bool srcFree = ! src && instances[(size_t) e.from]->dsp->freeRunsWhenGlobal();
+            const bool dstFree = ! dst && instances[(size_t) e.to]->dsp->freeRunsWhenGlobal();
+            if (srcFree && dst)       { src = 1; settled = false; }
+            else if (dstFree && src)  { dst = 1; settled = false; }
         }
     }
+
+    for (size_t i = 0; i < instances.size(); ++i)
+        if (instances[i]->perVoice != (lane[i] != 0))
+            instances[i]->perVoice = lane[i] != 0;
 
     // a lane flip leaves stale state in the other lane's buffers - full refresh
     bool anyLaneChanged = false;

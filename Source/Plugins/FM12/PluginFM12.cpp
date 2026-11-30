@@ -1,12 +1,12 @@
 // FM12, compiled into Aquanode Modular: the plugin's sources (Aquanode
-// Modular's own copy, in Source/PluginSources/fm12) inside namespace
+// Modular's own copy, in Source/Plugins/FM12/Code) inside namespace
 // aqp_fm12 (see PluginPrelude.h), and its GUI module.
 #include "PluginFM12Config.h"
 
 namespace aqp_fm12
 {
-    #include "../../PluginSources/fm12/PluginProcessor.cpp"
-    #include "../../PluginSources/fm12/PluginEditor.cpp"
+    #include "Code/PluginProcessor.cpp"
+    #include "Code/PluginEditor.cpp"
 }
 
 #include "../Host/PluginCatalog.h"

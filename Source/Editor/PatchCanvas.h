@@ -15,6 +15,7 @@ public:
 
     void rebuild();                // sync child components with the processor model
     void refreshAllModuleValues(); // pull every module's knob values from the DSP
+    void refreshAllControlValues(); // (7.0.3) the same, values only - no relayout (a morph moving)
 
     int getSelectedModuleId() const { return selectedModuleId; }
     void selectModule (int instanceId);
@@ -91,6 +92,7 @@ public:
     juce::Point<int> getPanOffset() const { return panOffset; }
     void resetView();              // recentre the patch (pan back to origin, zoom to 100%)
     void fitToContent();           // zoom and pan so every module is visible (after a generated patch)
+    void viewChanged();            // tells the editor (onViewChanged, or the parent's resized())
 
     //=== view zoom ============================================================
     // Zoom is a pure VIEW transform, never a re-layout: module bounds stay in
@@ -150,6 +152,7 @@ public:
     std::function<void (int)> onPluginFullSize;                // a plugin GUI card's Full Size pill (the editor)
     std::function<void (int)> onModuleFullScreen;              // any card's full screen icon (the editor)
     std::function<void()> onRebuilt;                           // after rebuild() made new cards
+    std::function<void()> onViewChanged;                       // pan / zoom changed: the editor's readout (else the parent's resized())
     // a card the editor borrowed for its full view comes back (to its place, at the view's zoom)
     void takeCardBack (ModuleComponent& card);
     ModuleComponent* moduleCard (int instanceId) const { return findModuleComponent (instanceId); }

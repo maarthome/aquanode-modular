@@ -24,7 +24,7 @@ namespace aquanode::response
     inline C zPow (double hz, double sr, double m) { return std::polar (1.0, -2.0 * pi() * hz * m / sr); }
 
     // the bilinear s of a TPT stage tuned to fc (frequencies above Nyquist
-    // are held just under it)
+    // are held right under it)
     inline C sOf (double hz, double fc, double sr)
     {
         const double h = juce::jlimit (0.0, sr * 0.4999, hz);

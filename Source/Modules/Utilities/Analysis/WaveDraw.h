@@ -1,6 +1,6 @@
 #pragma once
 
-// Drawing a waveform - no FFT, just the samples: the Waveform Viewer module
+// Drawing a waveform - no FFT, only the samples: the Waveform Viewer module
 // and the Waveform view of Clip Preserve's and Spline Folder's Graph.
 //
 //   triggerStart  where a window should begin so a periodic wave stands still:

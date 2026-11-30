@@ -1,16 +1,16 @@
 // Tidebreeze, compiled into Aquanode Modular: the PCM wave workstation's
-// sources (Source/PluginSources/tidebreeze) inside namespace aqp_tidebreeze (see
+// sources (Source/Plugins/Tidebreeze/Code) inside namespace aqp_tidebreeze (see
 // PluginPrelude.h), and its GUI module.
 #include "PluginTidebreezeConfig.h"
 
 namespace aqp_tidebreeze
 {
-    #include "../../PluginSources/tidebreeze/TbWaves.cpp"        // the wave renderer
-    #include "../../PluginSources/tidebreeze/TbWaveLibrary.cpp"  // the factory waves' recipes
-    #include "../../PluginSources/tidebreeze/TbPrograms.cpp"     // the factory programs, random programs
-    #include "../../PluginSources/tidebreeze/TbWaveBank.cpp"     // the user wave slots, rendering in the background
-    #include "../../PluginSources/tidebreeze/PluginProcessor.cpp"
-    #include "../../PluginSources/tidebreeze/PluginEditor.cpp"
+    #include "Code/TbWaves.cpp"        // the wave renderer
+    #include "Code/TbWaveLibrary.cpp"  // the factory waves' recipes
+    #include "Code/TbPrograms.cpp"     // the factory programs, random programs
+    #include "Code/TbWaveBank.cpp"     // the user wave slots, rendering in the background
+    #include "Code/PluginProcessor.cpp"
+    #include "Code/PluginEditor.cpp"
 }
 
 #include "../Host/PluginCatalog.h"

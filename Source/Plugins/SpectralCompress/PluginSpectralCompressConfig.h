@@ -15,4 +15,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins:
 //     #include AQP_SPECTRALCOMPRESS_SRC(PluginProcessor.h)
- #define AQP_SPECTRALCOMPRESS_SRC(file) AQP_STRINGIFY(../../PluginSources/spectralcompress/file)
+ #define AQP_SPECTRALCOMPRESS_SRC(file) AQP_STRINGIFY(../../Plugins/SpectralCompress/Code/file)

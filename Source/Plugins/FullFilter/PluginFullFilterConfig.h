@@ -16,4 +16,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins (patch-version files live there too):
 //     #include AQP_FULLFILTER_SRC(PluginProcessor.h)
- #define AQP_FULLFILTER_SRC(file) AQP_STRINGIFY(../../PluginSources/fullfilter/file)
+ #define AQP_FULLFILTER_SRC(file) AQP_STRINGIFY(../../Plugins/FullFilter/Code/file)

@@ -10,7 +10,7 @@
 //
 // The microphone permission (6.7.9): asked once, at the start (JUCE's
 // standalone app does that) - never again when an Audio In is added; not
-// allowed, Audio In just hears nothing. JUCE asks through an empty dialog of
+// allowed, Audio In simply hears nothing. JUCE asks through an empty dialog of
 // its own (a DialogFragment), which some phones draw as a grey box over a
 // dimmed screen behind the permission's own dialog: it is made invisible here
 // whenever it appears (it also carries the file pickers).

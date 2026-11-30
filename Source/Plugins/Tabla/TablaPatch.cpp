@@ -9,7 +9,8 @@
 //                    them, combined bols and rolls included - into the modal
 //                    skin, the tension chirp, the body and air resonances.
 //                    Couple In takes the other drum (Sympathetic, and for the
-//                    dayan Bass Coupling). The bayan's pitch follows Pressure,
+//                    dayan Bass Coupling; 7.1.5: with the Resynth engine too,
+//                    its modelled skin ringing along). The bayan's pitch follows Pressure,
 //                    the pitch wheel and the mod wheel.
 //   Tabla - Output   bayan left / dayan right, the oversampled soft
 //                    saturation (Hardness), the stereo widener and Output.
@@ -39,7 +40,7 @@ class TablaDrumModule : public SynthModule
 {
 public:
     enum { pTuning = 0, pTension, pSyahi, pSize, pDamping, pBrightness, pStrikePos, pHardness, pBodyRes, pAirRes,
-           pSympathetic, pRandomness, pArticulation, pSustain, pDecay, pVelResponse, pDrumOnly };
+           pSympathetic, pRandomness, pArticulation, pSustain, pDecay, pVelResponse, pDrumOnly, pEngine };
 
     static ModuleDescriptor descriptor()
     {
@@ -50,11 +51,11 @@ public:
             ? "Tabla's bass drum: the bols from C3 up play its strokes (Ge, Ghe, and its half of Dha, Dhin, Dhage, "
               "Tirakita) into the modal skin - Syahi pulls its low modes toward a pitched series, Tension bends "
               "the pitch up with the energy of a stroke, Body and Air colour it. Pressure, the pitch wheel and "
-              "the mod wheel slide its pitch up. Couple In: the dayan, for Sympathetic ringing."
+              "the mod wheel slide its pitch up. Couple In: the dayan, for Sympathetic ringing (in either Engine)."
             : "Tabla's treble drum: the bols from C3 up play its strokes (Na, Ta, Tin, Tun, Te, Ti, and its half "
               "of Dha, Dhin, Dhage, Tirakita) into the modal skin - Syahi pulls its low modes toward a pitched "
               "series, Tension bends the pitch up with the energy of a stroke, Body and Air colour it. Couple In: "
-              "the bayan, for Sympathetic ringing and Bass Coupling.";
+              "the bayan, for Sympathetic ringing and Bass Coupling (in either Engine).";
         d.section = ModuleSection::Oscillator;
         d.accent = kit::accentOf (kPlugin);
         d.sidebarOrder = 400 + Drum;
@@ -77,7 +78,9 @@ public:
             makeRotary (tb::pid::decay,        "Decay",        0.3f, 2.0f, 1.0f, 2),
             makeRotary (tb::pid::velResponse,  "Vel",          0.2f, 3.0f, 1.0f, 3),
             Drum == 0 ? makeRotary (tb::pid::pressure,     "Pressure",  0.0f, 1.0f, 0.0f, 3)
-                      : makeRotary (tb::pid::bassCoupling, "Bass Cpl",  0.0f, 1.0f, 0.25f, 3)
+                      : makeRotary (tb::pid::bassCoupling, "Bass Cpl",  0.0f, 1.0f, 0.25f, 3),
+            // (7.1.4) Tabla's engine: the modelled skin, or strokes of a real tabla, resynthesized
+            makeCombo (tb::pid::resynth, "Engine", { "Modelled", "Resynth" }, 0, 3)
         };
         return d;
     }
@@ -91,6 +94,7 @@ public:
         drum.prepare (sr, Drum == 0 ? tb::TablaDrum::Type::Bayan : tb::TablaDrum::Type::Dayan);
         schedule.clear();
         schedule.reserve (64);
+        resynth.prepare (sr);
         clock = 0;
         rebuildCountdown = controlCountdown = 0;
         symp = 0.0f;
@@ -101,6 +105,7 @@ public:
     {
         drum.reset();
         schedule.clear();
+        resynth.stopAll();
         symp = 0.0f;
     }
 
@@ -113,15 +118,46 @@ public:
         if (bol < 0 || bol >= (int) tb::Bol::NumBols)
             return;
         const float vel = std::pow (juce::jlimit (0.0f, 1.0f, m.getFloatVelocity()), param (pVelResponse));
+        if (param (pEngine) > 0.5f) { resynth.bol ((tb::Bol) bol, vel, 1 << Drum, 0); return; }
         for (auto& s : tb::bolToStrokes ((tb::Bol) bol, vel))
             if (s.drum == Drum && schedule.size() < 64)
                 schedule.push_back ({ s.p, clock + (juce::int64) (s.timeMs * 0.001 * sampleRate) });
     }
 
-    void midiAllNotesOff() override { schedule.clear(); }
+    void midiAllNotesOff() override { schedule.clear(); resynth.stopAll(); }
+
+    // (7.1.5) Couple In is the second input (after MIDI In): 7.1.4 read the first, so it heard nothing
+    static constexpr int kCoupleIn = 1;
 
     void processSample (const StereoFrame* in, StereoFrame* out) override
     {
+        if (param (pEngine) > 0.5f)
+        {
+            // the Resynthesized engine: this drum's strokes, bent live (the bayan: Pressure and the wheels)
+            float bend = 0.0f;
+            if (Drum == 0)
+            {
+                bend = param (pDrumOnly) * 5.0f;
+                if (midiControls != nullptr) bend += midiControls->bend * 4.0f + midiControls->modWheel * 5.0f;
+            }
+            const auto mods = tb::resynthMods (param (pTuning), param (pSize), param (pDecay), param (pSustain),
+                                               param (pBrightness), param (pHardness));
+            float by = 0.0f, dy = 0.0f;
+            resynth.process (by, dy, mods, bend, 0.0f);
+            float y = Drum == 0 ? by : dy;
+            // (7.1.5) Couple In and Sympathetic: this drum's modelled skin, struck by nothing, rings
+            // along with the other drum (and with its own strokes), as the Modelled engine's does
+            if (--rebuildCountdown <= 0) { rebuild(); drum.readyForCoupling(); rebuildCountdown = 32; }
+            if (controlCountdown-- <= 0) { drum.updateControl(); controlCountdown = 16; }
+            float drive = symp * param (pSympathetic) * 0.03f;
+            if (Drum == 1)
+                drive += symp * param (pDrumOnly) * 0.04f;
+            y += drum.process (drive, param (pTension), param (pBodyRes), param (pAirRes), rng);
+            symp += 0.05f * (0.5f * (y + in[kCoupleIn][0]) - symp);
+            ++clock;
+            out[0] = { y, y };
+            return;
+        }
         if (--rebuildCountdown <= 0)
         {
             rebuild();
@@ -149,7 +185,7 @@ public:
         if (Drum == 1)
             drive += symp * param (pDrumOnly) * 0.04f;       // bass coupling: the bayan into the dayan
         const float y = drum.process (drive, param (pTension), param (pBodyRes), param (pAirRes), rng);
-        symp += 0.05f * (0.5f * (y + in[0][0]) - symp);
+        symp += 0.05f * (0.5f * (y + in[kCoupleIn][0]) - symp);
         ++clock;
         out[0] = { y, y };
     }
@@ -171,6 +207,7 @@ private:
 
     struct Scheduled { tb::StrikeParams p; juce::int64 when; };
     tb::TablaDrum drum;
+    tb::ResynthPlayer resynth;
     std::vector<Scheduled> schedule;
     juce::Random rng;
     juce::int64 clock { 0 };

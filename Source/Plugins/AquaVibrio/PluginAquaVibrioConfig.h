@@ -50,4 +50,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins (patch-version files live there too):
 //     #include AQP_AQUAVIBRIO_SRC(PluginProcessor.h)
- #define AQP_AQUAVIBRIO_SRC(file) AQP_STRINGIFY(../../PluginSources/aquavibrio/file)
+ #define AQP_AQUAVIBRIO_SRC(file) AQP_STRINGIFY(../../Plugins/AquaVibrio/Code/file)

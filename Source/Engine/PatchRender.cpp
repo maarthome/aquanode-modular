@@ -60,6 +60,13 @@ namespace aquanode::render
         if (settings.oneTempo)
             copy->patchBpm.store (juce::jlimit (20.0, 400.0, settings.bpm));   // what a Fruit DAW song plays at
 
+        // (7.0.1) every roll played through once, whole: a loop interval would keep
+        // it coming round inside its bars
+        for (int id : copy->getModuleIds())
+            if (auto* inst = copy->getInstance (id))
+                if (const auto& type = inst->descriptor().typeId; type == "util.pianoroll" || type == "util.mperoll")
+                    inst->dsp->setParameter ("loopEnd", 0.0f);
+
         if (settings.oneTempo)
             for (int id : copy->getModuleIds())
                 if (auto* roll = dynamic_cast<PianoRollModule*> (copy->getInstance (id)->dsp.get()))

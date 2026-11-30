@@ -15,4 +15,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins (patch-version files live there too):
 //     #include AQP_SPRINGER_SRC(PluginProcessor.h)
- #define AQP_SPRINGER_SRC(file) AQP_STRINGIFY(../../PluginSources/springer/file)
+ #define AQP_SPRINGER_SRC(file) AQP_STRINGIFY(../../Plugins/Springer/Code/file)

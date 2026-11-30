@@ -12,4 +12,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins:
 //     #include AQP_TIDEBREEZE_SRC(PluginProcessor.h)
-#define AQP_TIDEBREEZE_SRC(file) AQP_STRINGIFY(../../PluginSources/tidebreeze/file)
+#define AQP_TIDEBREEZE_SRC(file) AQP_STRINGIFY(../../Plugins/Tidebreeze/Code/file)

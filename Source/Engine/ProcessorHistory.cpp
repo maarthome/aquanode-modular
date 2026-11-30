@@ -5,6 +5,7 @@
 #include "../Modules/Utilities/MIDI/DiscardMidiModule.h"
 #include "../Modules/Utilities/Control/DawModModule.h"
 #include "../Modules/Utilities/MIDI/PianoRollModule.h"
+#include "../Modules/Utilities/Control/StateMorphModule.h"
 #include "PatchStateFiles.h"
 
 #include <algorithm>
@@ -20,9 +21,21 @@ juce::String AquanodeModularAudioProcessor::patchFingerprint() const
     juce::String s;
     s.preallocateBytes (4096);
     s << patchName << "|";
+    // (7.0.3) the knobs a State Morph moves while a cable plays its Morph: playing, not edits
+    std::map<int, std::set<juce::String>> morphed;
+    for (const auto& inst : instances)
+        if (auto* morph = dynamic_cast<const StateMorphModule*> (inst->dsp.get()))
+            for (const auto& c : paramCables)
+                if (c.toModule == inst->id && c.paramId == "morph")
+                {
+                    for (const auto& [id, knobs] : morph->drivenKnobs())
+                        morphed[id].insert (knobs.begin(), knobs.end());
+                    break;
+                }
     for (const auto& inst : instances)
     {
         const auto& d = inst->descriptor();
+        const auto driven = morphed.find (inst->id);
         s << inst->id << ":" << d.typeId << "@" << inst->position.x << "," << inst->position.y
           << (inst->collapsed ? "c" : "") << inst->customColour.toString() << "[";
         for (const auto& p : d.params)
@@ -34,6 +47,8 @@ juce::String AquanodeModularAudioProcessor::patchFingerprint() const
                 continue;
             // playing a controller, not an edit (what it learned is one)
             if (d.typeId == "io.midilearn" && (p.id == "value" || p.id == "active"))
+                continue;
+            if (driven != morphed.end() && driven->second.count (p.id) > 0)
                 continue;
             s << juce::String (inst->dsp->getParameter (p.id), 5) << ",";
         }
@@ -100,6 +115,11 @@ void AquanodeModularAudioProcessor::commitHistory (bool evenWithMouseDown)
     }
     if (! evenWithMouseDown && juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
         return;   // a drag still going: it becomes one step when it ends
+    // (7.0.3) a State Morph's knob moved, the knobs it moves not yet: one step, once they have
+    if (! evenWithMouseDown)
+        for (const auto& inst : instances)
+            if (auto* morph = dynamic_cast<const StateMorphModule*> (inst->dsp.get()); morph != nullptr && ! morph->isSettled())
+                return;
     if (patchFingerprint() == currentStep.print)
         return;
     undoSteps.push_back (std::move (currentStep));

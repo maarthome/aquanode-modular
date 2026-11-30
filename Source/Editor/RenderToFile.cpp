@@ -1,8 +1,8 @@
 // Render to File: the panel and the offline render.
 #include "PluginEditor.h"
 #include "../Engine/Mutation.h"
-#include "../Presets/EffectAdders.h"
-#include "../Presets/PresetGenerators.h"
+#include "../Engine/Presets/EffectAdders.h"
+#include "../Engine/Presets/PresetGenerators.h"
 #include "../Plugins/Host/PluginCatalog.h"
 #include "../Plugins/Host/HostedPlugin.h"
 #include "../Platform/AndroidDocuments.h"

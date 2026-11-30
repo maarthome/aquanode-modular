@@ -70,6 +70,10 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     std::function<void()> onClose;
+    // (7.0.3) its content opening plugins: the Preset Cloud's Open Preset / Open Position (into
+    // the first empty lanes), the Random Plugin Preset's Open in Plugin (in its own lane)
+    std::function<void (std::vector<std::pair<juce::String, juce::MemoryBlock>>)> onOpenPlugins;
+    std::function<void()> onOpenInPlugin;
 private:
     void timerCallback() override;
     bool updateShown();

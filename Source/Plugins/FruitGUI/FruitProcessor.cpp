@@ -1,6 +1,6 @@
 #include "FruitProcessor.h"
 #include "../../Editor/Sidebar.h"   // (the sidebar's groups, for the menus)
-#include "../../PluginSources/audiostretcher/Rubberband/rubberband/RubberBandStretcher.h"
+#include "../AudioStretcher/Code/Rubberband/rubberband/RubberBandStretcher.h"
 #include "FruitEditor.h"
 #include "../Host/PluginCatalog.h"
 
@@ -248,6 +248,23 @@ bool FruitProcessor::loadSynth (int s, const juce::String& typeId)
     { const juce::ScopedLock lk (processLock); resolveAutomation(); }
     ++uiVersion;
     return true;
+}
+
+int FruitProcessor::loadPluginState (const juce::String& pluginId, const juce::MemoryBlock& state, int s)
+{
+    auto* entry = aquanode::plugins::findEntry (pluginId);
+    if (entry == nullptr) return 0;
+    for (int k = 1; s < 1 && k < kSlots; ++k)
+        if (slots[(size_t) k].synthId < 0) s = k;
+    if (s < 1 || s >= kSlots || ! loadSynth (s, entry->guiTypeId)) return 0;
+    if (auto* h = dynamic_cast<aquanode::plugins::HostedPluginModule*> (moduleFor (slots[(size_t) s].synthId)))
+        if (auto* p = h->getPlugin(); p != nullptr && state.getSize() > 0)
+        {
+            const juce::ScopedLock lk (processLock);   // (it may be playing already)
+            p->setStateInformation (state.getData(), (int) state.getSize());
+        }
+    ++uiVersion;
+    return s;
 }
 
 void FruitProcessor::clearSlot (int s)

@@ -23,7 +23,7 @@
 // Linear a 12-note key and scale mean little, so Discard's Global key/scale is
 // greyed out then (usesLinearKeys).
 //
-// The numbers: just ratios and the temperaments built from their fifths
+// The numbers: pure ratios and the temperaments built from their fifths
 // (Werckmeister III, Kirnberger III, Vallotti, Young), quarter-tone (24-TET)
 // maqam degrees, the Arel-Ezgi-Uzdilek 53-comma makam degrees, Persian koron
 // degrees, average gamelan tunings (every gamelan has its own) and the equal
@@ -352,18 +352,11 @@ public:
         d.displayName = "Microtuning";
         d.searchKeywords = "tuning microtonal temperament pure just intonation scala scl kbm maqam raga gamelan edo tet a432";
         d.description =
-            "The pitch of every key: historical Western tunings, world tunings, equal divisions of the octave, or a "
-            "Scala file (.scl, with a .kbm keyboard map if you like). Root is the key that plays degree 0, A4 the "
-            "reference pitch. Global retunes every sound in the patch - the generators and the bundled plugins (Vita, "
-            "VirtualDX7, Massif, AM-20, FM12...) directly, MPE switch or not; another plugin that plays MPE by a pitch "
-            "bend per note on a channel of its own. MIDI Chain retunes "
-            "only what its MIDI Out feeds (into a generator's MIDI In). A 12-note tuning sits on the usual keys; one "
-            "with more or fewer notes per octave plays Keys (each key the nearest degree) or Linear (each key the "
-            "next step). With Discard MIDI: Discard decides which keys sound, Microtuning their pitch. Bayati and "
-            "Saba share their quarter tone (on the 2nd) and differ in the notes their scale plays. Draw: drag the "
-            "twelve bars up and down - each key's own offset from the Root, up to 50 cents either way, on top of the "
-            "tuning (saved with the patch; Off leaves them out). With Linear steps the on-screen keys show each "
-            "key's step (and where the scale's octave - its period - starts).";
+            "The pitch of every key: historical Western tunings, world tunings, equal divisions of the octave, or a Scala"
+            " file (.scl, with an optional .kbm). Root is the key for degree 0, A4 the reference pitch. Global retunes "
+            "the whole patch, the bundled plugins included; MIDI Chain only what its MIDI Out feeds. A tuning with more "
+            "or fewer than 12 notes plays Keys (each key the nearest degree) or Linear (each key the next step). Draw: "
+            "drag the twelve bars for each key's own offset (up to 50 cents either way) on top of the tuning.";
         d.section = ModuleSection::Utility;
         d.sidebarOrder = 21;
         d.sockets = { midiIn ("midiIn", "MIDI In"), midiOut ("midiOut", "MIDI Out") };

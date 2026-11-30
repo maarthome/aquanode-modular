@@ -1,14 +1,14 @@
 // Reflex, compiled into Aquanode Modular: the plugin's sources (Aquanode
-// Modular's own copy, in Source/PluginSources/reflex - the engine is JUCE-free)
+// Modular's own copy, in Source/Plugins/Reflex/Code - the engine is JUCE-free)
 // inside namespace aqp_reflex (see PluginPrelude.h), and its GUI module.
 #include "PluginReflexConfig.h"
 
 namespace aqp_reflex
 {
-    #include "../../PluginSources/reflex/Engine.cpp"
-    #include "../../PluginSources/reflex/Randomizer.cpp"
-    #include "../../PluginSources/reflex/PluginProcessor.cpp"
-    #include "../../PluginSources/reflex/PluginEditor.cpp"
+    #include "Code/Engine.cpp"
+    #include "Code/Randomizer.cpp"
+    #include "Code/PluginProcessor.cpp"
+    #include "Code/PluginEditor.cpp"
 }
 
 #include "../Host/PluginCatalog.h"

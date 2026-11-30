@@ -37,7 +37,8 @@ class PianoRollModule : public aquanode::SynthModule
 {
 public:
     // must match the descriptor's param order
-    enum ParamIndex { pTempo = 0, pBars, pSync, pLoop, pPlaying, pGrid, pNewVelocity, pViewW, pViewH, pSwing };
+    enum ParamIndex { pTempo = 0, pBars, pSync, pLoop, pPlaying, pGrid, pNewVelocity, pViewW, pViewH, pSwing, pLoopStart, pLoopEnd,
+                      pScaleType, pScaleRoot };
 
     static constexpr int kMaxBars = 256;
     static constexpr int kMaxNotes = 8192;
@@ -84,6 +85,15 @@ public:
     bool undo();
     bool canUndo() const { return ! undoStack.empty(); }
 
+    //=== Scale Lock (7.0.3) ===================================================
+    // While a scale is chosen every note lies on it: those already there are moved to its
+    // nearest note (a tie: down) when it is chosen - one Undo step - and every edit after
+    // (a note drawn, moved, pasted, recorded) lands on it too.
+    int scaleType() const { return (int) std::lround (getParameterBase (pScaleType)); }
+    int scaleRoot() const { return juce::jlimit (0, 11, (int) std::lround (getParameterBase (pScaleRoot))); }
+    int snapToScale (int pitch) const;
+    void setScale (int type, int root);
+
     int numBars() const;
     double loopLengthBeats() const { return numBars() * kBeatsPerBar; }
     double gridBeats() const;
@@ -92,7 +102,21 @@ public:
     //=== transport (message thread) ===========================================
     bool isPlaying() const { return getParameter ("playing") > 0.5f; }
     void setPlaying (bool shouldPlay) { setParameter ("playing", shouldPlay ? 1.0f : 0.0f); }
-    void rewind() { seek (0.0); }
+    void rewind() { seek (hasLoopRegion() ? loopRegionStart() : 0.0); }   // (7.0.1: to the loop interval's start)
+
+    //=== the loop interval (7.0.1) ============================================
+    // Drawn on the ruler: while the playhead is before its end, it comes round
+    // at its end to its start (Once: stops there); past its end it plays on to
+    // the bars' end and comes round to its start. Saved with the patch (beats).
+    double loopRegionStart() const { return juce::jlimit (0.0, loopLengthBeats(), (double) getParameter ("loopStart")); }
+    double loopRegionEnd() const { return juce::jlimit (0.0, loopLengthBeats(), (double) getParameter ("loopEnd")); }
+    bool hasLoopRegion() const { return loopRegionEnd() - loopRegionStart() > 1.0e-6; }
+    void setLoopRegion (double start, double end)
+    {
+        setParameter ("loopStart", (float) juce::jmax (0.0, juce::jmin (start, end)));
+        setParameter ("loopEnd", (float) juce::jmax (start, end));
+    }
+    void clearLoopRegion() { setParameter ("loopStart", 0.0f); setParameter ("loopEnd", 0.0f); }
     void seek (double beat) { seekRequest.store (juce::jmax (0.0, beat), std::memory_order_release); }
 
     double getPlayheadBeats() const { return uiPlayhead.load (std::memory_order_relaxed); }
@@ -146,7 +170,9 @@ private:
 
     //=== message thread =======================================================
     NoteList notes;
-    std::vector<NoteList> undoStack;
+    // (7.0.3) a step keeps the scale too: Undo after choosing a scale gives back the notes and the scale before
+    struct UndoStep { NoteList notes; int scaleType { 0 }, scaleRoot { 0 }; };
+    std::vector<UndoStep> undoStack;
     std::vector<std::shared_ptr<const NoteList>> retired;   // freed here, never on the audio thread
     std::unique_ptr<juce::FileChooser> chooser;
     std::atomic<int> editCounter { 0 };

@@ -162,6 +162,9 @@ public:
     // synth slots
     bool loadSynth (int slot, const juce::String& typeId);
     void clearSlot (int slot);
+    // (7.0.3) a plugin card holding that state (the Preset Cloud's Open Preset, the Random Plugin
+    // Preset's Open in Plugin) into the first empty lane, or into `slot`; the lane, or 0
+    int loadPluginState (const juce::String& pluginId, const juce::MemoryBlock& state, int slot = 0);
     // effects
     bool loadEffect (int insert, int index, const juce::String& typeId);
     void clearEffect (int insert, int index);

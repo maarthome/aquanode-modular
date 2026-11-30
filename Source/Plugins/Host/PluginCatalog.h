@@ -56,6 +56,7 @@ namespace aquanode::plugins
         juce::String guiTypeId;         // "plugin.aquanova"
         juce::String presetPatterns;    // "*.aquanova;*.syx" - empty: no preset files
         bool thirdParty { false };      // a third-party synth (Vita, VirtualDX7): the sidebar's Third Party section
+        bool listedInSidebar { true };  // (7.1.7) false: added through another entry (Enhanced Vita through Vita)
 
         // set by the plugin's own translation unit (Plugin<Name>.cpp); empty
         // until that plugin has a patch version
@@ -143,6 +144,33 @@ namespace aquanode::plugins
         virtual ~PatchEditRequester() = default;
         std::function<void (std::function<void (AquanodeModularAudioProcessor&, int instanceId)>)> requestPatchEdit;
     };
+
+    // (7.0.3) the same component away from the patch canvas (a Fruit DAW synth lane): what
+    // shows it opens the plugins and states somewhere of its own (the first empty lanes) -
+    // set, it is used instead of requestPatchEdit
+    struct PluginStatesOpener
+    {
+        virtual ~PluginStatesOpener() = default;
+        std::function<void (const std::vector<std::pair<juce::String, juce::MemoryBlock>>&)> openPluginStates;
+    };
+
+    // (7.0.3) a plugin's own editor that changes the patch (the Slicer's To Piano Roll): the
+    // plugin's translation unit registers a binder for its id, and the card that holds the
+    // editor hands it a way to ask for an edit (the same as requestPatchEdit) before the
+    // editor is made
+    using PatchEditFn = std::function<void (std::function<void (AquanodeModularAudioProcessor&, int instanceId)>)>;
+    bool registerPatchEditBinder (const juce::String& id, std::function<void (juce::AudioProcessor&, PatchEditFn)> bind);
+    void bindPatchEdits (const juce::String& id, juce::AudioProcessor& plugin, PatchEditFn request);
+
+    // (7.0.3) a plugin that takes a wavetable (the Wavetable Morph's Send to): frames of 2048
+    // samples end to end and a name, into the place `where` says ("oscillator 1"); message
+    // thread; empty when it worked, else what went wrong
+    using TableReceiver = std::function<juce::String (juce::AudioProcessor&, const std::vector<float>& frames, const juce::String& name)>;
+    bool registerTableReceiver (const juce::String& id, const juce::String& where, TableReceiver take);
+    // nullptr: that plugin takes none; where: where it goes
+    const TableReceiver* tableReceiverFor (const juce::String& id, juce::String* where = nullptr);
+    // the frames as a mono 32-bit float WAV (48 kHz) - what the plugins' own loaders read
+    juce::MemoryBlock tableAsWav (const std::vector<float>& frames);
 }
 
 //==============================================================================

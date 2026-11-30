@@ -16,4 +16,4 @@
 // where Aquanode Modular's copy of the plugin's sources is, relative to
 // src/Plugins (patch-version files live there too):
 //     #include AQP_VOCODE_SRC(PluginProcessor.h)
- #define AQP_VOCODE_SRC(file) AQP_STRINGIFY(../../PluginSources/vocode/file)
+ #define AQP_VOCODE_SRC(file) AQP_STRINGIFY(../../Plugins/Vocode/Code/file)
